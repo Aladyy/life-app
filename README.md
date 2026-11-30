@@ -1,0 +1,39 @@
+# Life : nutrition et sport
+
+Petite app web installable (PWA) qui reprend l'essentiel d'**OpenNutriTracker** (journal alimentaire, objectif calorique, macros) et d'**openGym** (routines, séance guidée, minuteur de repos, records). Fonctionne sur mobile et sur PC, hors connexion, sans compte. Les données restent sur l'appareil.
+
+## Lancer en local
+
+```bash
+python3 -m http.server 5173
+```
+
+Puis ouvrir http://localhost:5173.
+
+## Fonctions
+
+- **Journal** : objectif calculé avec Mifflin-St Jeor × niveau d'activité, anneau des calories, barres des macros, 4 repas, eau, copie d'un repas depuis la veille.
+- **Ajouter un aliment** : recherche Open Food Facts, plus 50 aliments de base et tes aliments perso. Scan de code-barres (caméra), ajout rapide en kcal ou en macros, création d'aliments.
+- **Sport** : programmes types (Full body, PPL, Haut/Bas), routines modifiables, séance guidée avec poids pré-remplis depuis la dernière fois, minuteur de repos (son + vibration), détection des records, historique.
+- **Progrès** : courbe du poids, calories sur 14 jours par rapport à l'objectif, séances par semaine, records et 1RM estimé par exercice.
+- **Profil** : objectifs, répartition des macros, thème, export/import JSON.
+
+## Installer sur le téléphone
+
+L'app doit être servie en **HTTPS** pour s'installer, marcher hors ligne et utiliser la caméra. Le plus simple est GitHub Pages, Netlify ou Cloudflare Pages (gratuits) : on pousse le dossier tel quel, sans étape de build. Ensuite :
+- iPhone : Safari → Partager → « Sur l'écran d'accueil »
+- Android / PC (Chrome, Edge) : icône « Installer » dans la barre d'adresse
+
+## Structure
+
+```
+index.html, manifest.webmanifest, sw.js
+css/style.css
+js/app.js            routeur + délégation d'événements
+js/store.js          état, localStorage, calculs nutrition
+js/data.js           exercices, programmes, aliments de base
+js/off.js            Open Food Facts + scanner
+js/views/*.js        journal, gym, progress, profile
+```
+
+Données des aliments : © contributeurs Open Food Facts (ODbL).
