@@ -1,6 +1,25 @@
 // Open Food Facts : recherche, fiche produit, scanner de code-barres.
 const SEARCH_FIELDS = 'code,product_name,product_name_fr,brands,serving_quantity,nutriscore_data,image_front_small_url,quantity';
-const PRODUCT_FIELDS = 'code,product_name,product_name_fr,brands,nutriments,serving_quantity,image_front_small_url,quantity';
+const PRODUCT_FIELDS = 'code,product_name,product_name_fr,brands,nutriments,serving_quantity,serving_size,image_front_small_url,quantity,product_quantity_unit';
+
+// Boisson ? (contenance en ml / cl / L) -> on affiche des ml (1 ml compté comme 1 g)
+const isLiquid = p => p.product_quantity_unit === 'ml' || /\d\s*(ml|cl|l)\b/i.test(String(p.quantity || '')) || /\d\s*(ml|cl)\b/i.test(String(p.serving_size || ''));
+// « 1 pot (125 g) » -> « pot » ; « 8,3 g (1 biscuit) » -> « biscuit » ; « 1 canette (33 cl) » -> « canette » ; sinon « portion »
+function portionLabel(serving) {
+  const s = String(serving || '');
+  const m = s.match(/^\s*1\s+([a-zà-ÿœ' -]{2,25}?)\s*(\(|$)/i) || s.match(/\(\s*1\s+([a-zà-ÿœ' -]{2,25}?)\s*\)/i);
+  return m && !/^(g|gr|ml|cl|l|portion)$/i.test(m[1].trim()) ? m[1].trim().toLowerCase() : 'portion';
+}
+
+// Contenance d'un paquet : « 100 g » -> 100 ; « 2 x 100 g » -> 100 (un paquet du lot) ; « 1,5 L » -> 1500
+function packSize(quantity) {
+  const s = String(quantity || '').replace(',', '.').toLowerCase();
+  const m = s.match(/(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|cl|l)\b/) || s.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|cl|l)\b/);
+  if (!m) return null;
+  const [val, unit] = m.length === 4 ? [+m[2], m[3]] : [+m[1], m[2]];
+  const v = val * ({ kg: 1000, l: 1000, cl: 10 }[unit] || 1);
+  return v > 0 && v <= 5000 ? Math.round(v) : null;
+}
 
 const cleanBrand = b => (Array.isArray(b) ? b[0] : String(b || '').split(',')[0] || '').replace(/^[a-z]{2}:/, '').trim();
 const n = v => { const x = parseFloat(v); return Number.isFinite(x) ? Math.round(x * 10) / 10 : 0; };
@@ -24,7 +43,9 @@ export async function searchOFF(q) {
       kcalHint: kj != null ? Math.round(kj / 4.184) : null,
       img: h.image_front_small_url || null, partial: true,
     };
-  }).filter(Boolean);
+  }).filter(Boolean)
+    // les produits dont on connaît les calories d'abord (souvent mieux renseignés)
+    .sort((a, b) => (a.kcalHint == null) - (b.kcalHint == null));
 }
 
 export async function fetchProduct(code) {
@@ -41,6 +62,9 @@ export async function fetchProduct(code) {
     name: p.product_name_fr || p.product_name || 'Produit sans nom',
     brand: cleanBrand(p.brands),
     serving: n(p.serving_quantity) || null,
+    portion: n(p.serving_quantity) ? portionLabel(p.serving_size) : null,
+    unit: isLiquid(p) ? 'ml' : 'g',
+    pack: packSize(p.quantity),
     img: p.image_front_small_url || null,
     per100: {
       kcal: Math.round(kcal), p: n(x.proteins_100g), c: n(x.carbohydrates_100g), f: n(x.fat_100g),
@@ -50,11 +74,17 @@ export async function fetchProduct(code) {
 }
 
 // ---------- Scanner ----------
-function loadScript(src) {
+// Bibliothèque de scan pour iPhone, vérifiée par empreinte (SRI) : si le fichier distant
+// était modifié, le navigateur refuserait de l'exécuter.
+const ZXING_URL = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
+const ZXING_SRI = 'sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB';
+
+function loadScript(src, integrity) {
   return new Promise((res, rej) => {
     if (document.querySelector(`script[src="${src}"]`)) return res();
     const s = document.createElement('script');
     s.src = src; s.onload = res; s.onerror = rej;
+    if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; }
     document.head.append(s);
   });
 }
@@ -101,7 +131,7 @@ export function scanBarcode() {
           };
           loop();
         } else {
-          await loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js');
+          await loadScript(ZXING_URL, ZXING_SRI);
           if (stopped) return;
           reader = new window.ZXing.BrowserMultiFormatReader();
           await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, res => { if (res) finish(res.getText()); });

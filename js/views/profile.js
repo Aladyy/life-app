@@ -1,7 +1,8 @@
 // Profil : objectifs nutrition, réglages, sauvegarde des données.
 import { state, save, targets, replaceState, resetAll, dk, num } from '../store.js';
 import { icon } from '../icons.js';
-import { actions, refresh, fr, fr0, confirmSheet, toast } from '../ui.js';
+import { actions, refresh, esc, fr, fr0, confirmSheet, toast } from '../ui.js';
+import { sync, auth, logout, deleteAccount, syncNow } from '../sync.js';
 
 const ACTIVITY = [
   [1.2, 'Sédentaire', 'Bureau, peu de marche'],
@@ -15,9 +16,40 @@ const seg = (k, opts, val) => `<div class="seg">${opts.map(([v, l]) => `<button 
 const numField = (label, k, val, unit, full = false) => `<label class="field ${full ? 'full' : ''}"><span>${label}</span>
   <div class="input-unit"><input class="input tnum" inputmode="decimal" value="${val ?? ''}" data-change="prof" data-k="${k}"><em>${unit}</em></div></label>`;
 
+function nutritionCard(p, t) {
+  const grams = p.macroMode === 'grams';
+  const diff = t.kcal - t.fromMacros;
+  const kcalNote = grams
+    ? (p.kcalOverride && Math.abs(diff) > 20
+      ? `<p class="note" style="margin-top:12px">Tes macros font <b>${fr0(t.fromMacros)} kcal</b> et ton objectif est de <b>${fr0(t.kcal)} kcal</b> (écart ${diff > 0 ? '+' : ''}${fr0(diff)}). C'est normal si ton plan compte les fibres (~2 kcal/g) ou arrondit : l'anneau du Journal suit ${fr0(t.kcal)} kcal.</p>`
+      : `<p class="muted small" style="margin-top:12px">Tes macros font <b>${fr0(t.fromMacros)} kcal</b>${p.kcalOverride ? '' : ' : c’est ton objectif calorique'}.</p>`)
+    : (t.c === 0 && t.p * 4 + t.f * 9 > t.kcal
+      ? `<p class="warn-text" style="margin-top:12px">Protéines + lipides dépassent déjà ${fr0(t.kcal)} kcal : baisse les g/kg ou augmente les calories.</p>`
+      : `<p class="muted small" style="margin-top:12px">= <b>${t.p} g</b> de protéines, <b>${t.f} g</b> de lipides, et les glucides complètent : <b>${t.c} g</b>.</p>`);
+  return `<div class="card">
+    <div class="card-head"><h2>Réglages nutrition</h2></div>
+    <div class="form-grid">
+      <div class="field full"><span>Mes macros</span>${seg('macroMode', [['auto', 'Automatique'], ['grams', 'Mes grammes (plan diet)']], grams ? 'grams' : 'auto')}</div>
+      ${numField(grams ? 'Calories de ton plan (optionnel)' : 'Calories manuelles (optionnel)', 'kcalOverride', p.kcalOverride || '', 'kcal', true)}
+      ${grams ? `
+        ${numField('Protéines', 'g.p', p.macroG?.p || '', 'g')}
+        ${numField('Glucides', 'g.c', p.macroG?.c || '', 'g')}
+        ${numField('Lipides', 'g.f', p.macroG?.f || '', 'g')}
+      ` : `
+        ${numField('Protéines', 'protKg', p.protKg ?? 2, 'g/kg')}
+        ${numField('Lipides', 'fatKg', p.fatKg ?? 0.8, 'g/kg')}
+      `}
+      ${numField('Eau / jour', 'waterGoal', p.waterGoal, 'ml')}
+    </div>
+    ${kcalNote}
+    <p class="muted small" style="margin-top:8px">Repères : protéines 1,6–2,2 g/kg en musculation (tu es à <b>${fr(t.p / p.weight)} g/kg</b>), lipides au moins 0,6–0,8 g/kg.</p>
+  </div>`;
+}
+
 export function profileView() {
-  const p = state.profile, t = targets(), m = p.macros;
-  const sum = m.p + m.c + m.f;
+  const p = state.profile, t = targets();
+  const tot = t.p * 4 + t.c * 4 + t.f * 9 || 1;
+  const m = { p: t.p * 400 / tot, c: t.c * 400 / tot, f: t.f * 900 / tot };
   return `
   <div class="page-head"><h1>Profil</h1></div>
   <div class="grid-2">
@@ -34,7 +66,9 @@ export function profileView() {
           <div class="macro c"><div class="lbl"><span>Glucides</span><b>${t.c} g</b></div><div class="bar"><i style="width:${m.c}%"></i></div></div>
           <div class="macro f"><div class="lbl"><span>Lipides</span><b>${t.f} g</b></div><div class="bar"><i style="width:${m.f}%"></i></div></div>
         </div>
-        <p class="muted small" style="margin-top:14px">Formule de Mifflin-St Jeor × niveau d'activité${p.goal === 'lose' ? ', −500 kcal pour perdre ~0,5 kg/semaine' : p.goal === 'gain' ? ', +300 kcal pour une prise de masse propre' : ''}.${p.kcalOverride ? ' <b>Objectif manuel actif.</b>' : ''}</p>
+        <p class="muted small" style="margin-top:14px">${p.macroMode === 'grams'
+          ? `Macros de ton plan diet${p.kcalOverride ? ', calories saisies à la main' : ', calories calculées depuis tes grammes'}. Dépense estimée : Mifflin-St Jeor × activité.`
+          : `Calories : formule de Mifflin-St Jeor × niveau d'activité${p.goal === 'lose' ? ', −500 kcal pour perdre ~0,5 kg/semaine' : p.goal === 'gain' ? ', +300 kcal pour une prise de masse propre' : ''}.${p.kcalOverride ? ' <b>Objectif manuel actif.</b>' : ''} Macros : protéines et lipides en g/kg, glucides = le reste.`}</p>
       </div>
     </div>
 
@@ -52,32 +86,27 @@ export function profileView() {
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-head"><h2>Réglages nutrition</h2></div>
-        <div class="form-grid">
-          ${numField('Calories manuelles (optionnel)', 'kcalOverride', p.kcalOverride || '', 'kcal', true)}
-          ${numField('Protéines', 'm.p', m.p, '%')}
-          ${numField('Glucides', 'm.c', m.c, '%')}
-          ${numField('Lipides', 'm.f', m.f, '%')}
-          ${numField('Eau / jour', 'waterGoal', p.waterGoal, 'ml')}
-        </div>
-        ${sum !== 100 ? `<p class="warn-text" style="margin-top:10px">La répartition fait ${sum} % au lieu de 100 %.</p>` : ''}
-        <p class="muted small" style="margin-top:10px">Repère : ${fr(t.p / p.weight)} g de protéines par kg de poids (1,6–2,2 g/kg conseillé en musculation).</p>
-      </div>
+      ${nutritionCard(p, t)}
 
       <div class="card">
         <div class="card-head"><h2>Sport & apparence</h2></div>
         <div class="form-grid">
           <label class="field full"><span>Repos par défaut entre les séries</span>
             <select class="input" data-change="setting" data-k="rest">${[45, 60, 90, 120, 150, 180].map(s => `<option value="${s}" ${state.settings.rest === s ? 'selected' : ''}>${s < 60 ? s + ' s' : s % 60 ? Math.floor(s / 60) + ' min ' + (s % 60) : s / 60 + ' min'}</option>`).join('')}</select></label>
+          <div class="field full"><span>Par défaut pour un nouvel exercice</span></div>
+          <label class="field"><span>Séries</span><div class="input-unit"><input class="input tnum" inputmode="numeric" value="${state.settings.defSets || 3}" data-change="defSet" data-k="defSets"><em>×</em></div></label>
+          <label class="field"><span>Reps</span><div class="input-unit"><input class="input tnum" inputmode="text" value="${esc(state.settings.defReps || '8-12')}" data-change="defSet" data-k="defReps"><em>reps</em></div></label>
+          <div class="field full"><button class="toggle ${(state.settings.defFail ?? true) ? 'on' : ''}" data-act="defFail"><i></i>Dernière série jusqu'à l'échec (max de reps)</button></div>
           <div class="field full"><span>Thème</span>
             <div class="seg">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${state.settings.theme === v ? 'on' : ''}" data-act="setTheme" data-v="${v}">${l}</button>`).join('')}</div></div>
         </div>
       </div>
 
+      ${accountCard()}
+
       <div class="card">
         <div class="card-head"><h2>Données</h2></div>
-        <p class="muted small" style="margin-bottom:12px">Tout est stocké sur cet appareil, rien n'est envoyé. Exporte une sauvegarde pour la garder ou la transférer sur un autre appareil.</p>
+        <p class="muted small" style="margin-bottom:12px">${sync.loggedIn ? 'Sauvegarde manuelle en plus de la synchro.' : "Tes données sont stockées sur cet appareil. Exporte une sauvegarde pour la garder ou la transférer sur un autre appareil."}</p>
         <div class="row-actions">
           <button class="btn" data-act="exportData">${icon('download')} Exporter</button>
           <label class="btn" style="cursor:pointer">${icon('upload')} Importer<input type="file" accept="application/json,.json" data-change="importData" hidden></label>
@@ -89,19 +118,94 @@ export function profileView() {
   </div>`;
 }
 
+// ---------- Compte & synchronisation ----------
+let authMode = 'login', authErr = '', authBusy = false;
+
+function syncLine() {
+  if (sync.status === 'syncing') return 'Synchronisation…';
+  if (sync.status === 'offline') return `Hors ligne${sync.pending ? ' · tes modifications partiront au retour du réseau' : ''}`;
+  if (sync.status === 'error') return sync.error || 'Erreur de synchronisation';
+  if (sync.pending) return 'Modifications en attente d’envoi…';
+  return sync.last ? `À jour · synchronisé ${new Date(sync.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'À jour';
+}
+
+function accountCard() {
+  if (!sync.available) return '';
+  if (sync.loggedIn) return `<div class="card">
+      <div class="card-head"><h2>Compte & synchro</h2><span class="sync-dot ${sync.status}"></span></div>
+      <p style="margin-bottom:4px">Connecté : <b>${esc(sync.email || '')}</b></p>
+      <p class="muted small" data-sync-line style="margin-bottom:12px">${syncLine()}</p>
+      <p class="muted small" style="margin-bottom:12px">Tes données sont sauvegardées sur ton serveur et partagées entre tous les appareils connectés à ce compte.</p>
+      <div class="row-actions">
+        <button class="btn" data-act="syncNow">${icon('rotate')} Synchroniser</button>
+        <button class="btn" data-act="logout">Se déconnecter</button>
+        <button class="btn ghost danger" data-act="deleteAccount">Supprimer le compte</button>
+      </div></div>`;
+  const reg = authMode === 'register';
+  return `<div class="card">
+    <div class="card-head"><h2>Compte & synchro</h2></div>
+    <p class="muted small" style="margin-bottom:12px">Connecte-toi pour sauvegarder tes données en ligne et les retrouver sur tous tes appareils.</p>
+    ${sync.register ? `<div class="seg" style="margin-bottom:12px"><button class="${!reg ? 'on' : ''}" data-act="authMode" data-v="login">Connexion</button><button class="${reg ? 'on' : ''}" data-act="authMode" data-v="register">Créer un compte</button></div>` : ''}
+    <form class="form-grid" data-auth-form>
+      <label class="field full"><span>Email</span><input id="au-email" class="input" type="email" autocomplete="email" inputmode="email" required></label>
+      <label class="field full"><span>Mot de passe${reg ? ' (8 caractères min.)' : ''}</span><input id="au-pass" class="input" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="8" required></label>
+      ${authErr ? `<p class="warn-text full">${esc(authErr)}</p>` : ''}
+      <button class="btn primary full" data-act="authSubmit" ${authBusy ? 'disabled' : ''}>${authBusy ? 'Patiente…' : reg ? 'Créer mon compte' : 'Se connecter'}</button>
+    </form></div>`;
+}
+
+Object.assign(actions, {
+  authMode: el => { authMode = el.dataset.v; authErr = ''; refresh(); },
+  authSubmit: async () => {
+    const email = document.getElementById('au-email').value.trim();
+    const pass = document.getElementById('au-pass').value;
+    authBusy = true; authErr = ''; refresh();
+    const err = await auth(authMode === 'register' ? 'register' : 'login', email, pass);
+    authBusy = false; authErr = err || '';
+    refresh();
+    if (!err) toast(authMode === 'register' ? 'Compte créé, données synchronisées' : 'Connecté, données synchronisées', 'check');
+    else { const i = document.getElementById('au-email'); if (i) i.value = email; }
+  },
+  syncNow: () => syncNow(),
+  logout: async () => {
+    if (!await confirmSheet({ title: 'Se déconnecter ?', text: 'Tes données restent sur cet appareil, mais ne seront plus synchronisées.', ok: 'Se déconnecter' })) return;
+    await logout(); refresh();
+  },
+  deleteAccount: async () => {
+    if (!await confirmSheet({ title: 'Supprimer ton compte en ligne ?', text: 'Tes données seront effacées du serveur (elles restent sur cet appareil). Action définitive.', ok: 'Continuer', danger: true })) return;
+    const pass = prompt('Confirme avec ton mot de passe :');
+    if (!pass) return;
+    const err = await deleteAccount(pass);
+    if (err) toast(err); else { toast('Compte supprimé'); refresh(); }
+  },
+});
+
 Object.assign(actions, {
   prof: el => {
     const k = el.dataset.k, p = state.profile;
     const v = num(el.value);
-    if (k.startsWith('m.')) p.macros[k.slice(2)] = Math.max(0, Math.min(100, Math.round(v)));
+    if (k.startsWith('g.')) (p.macroG ||= { p: 0, c: 0, f: 0 })[k.slice(2)] = Math.max(0, Math.min(2000, Math.round(v)));
+    else if (k === 'protKg' || k === 'fatKg') p[k] = Math.max(0, Math.min(5, Math.round(v * 10) / 10));
     else if (k === 'kcalOverride') p.kcalOverride = v >= 800 ? Math.round(v) : null;
     else if (k === 'activity') p.activity = v;
     else if (v > 0) p[k] = v;
     state.settings.onboarded = true;
     save(); refresh();
   },
-  profSet: el => { state.profile[el.dataset.k] = el.dataset.v; state.settings.onboarded = true; save(); refresh(); },
+  profSet: el => {
+    const p = state.profile;
+    // en passant en mode grammes, on part des macros actuelles plutôt que de zéro
+    if (el.dataset.k === 'macroMode' && el.dataset.v === 'grams' && !(p.macroG?.p || p.macroG?.c || p.macroG?.f)) {
+      const t = targets(); p.macroG = { p: t.p, c: t.c, f: t.f };
+    }
+    state.profile[el.dataset.k] = el.dataset.v; state.settings.onboarded = true; save(); refresh(); },
   setting: el => { state.settings[el.dataset.k] = +el.value; save(); },
+  defSet: el => {
+    if (el.dataset.k === 'defSets') state.settings.defSets = Math.max(1, Math.min(10, parseInt(el.value, 10) || 3));
+    else state.settings.defReps = el.value.replace(/[^\d\-–]/g, '').replace('–', '-').slice(0, 7) || '8-12';
+    save(); refresh();
+  },
+  defFail: () => { state.settings.defFail = !(state.settings.defFail ?? true); save(); refresh(); },
   setTheme: el => { state.settings.theme = el.dataset.v; save(); refresh(); },
   exportData: () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });

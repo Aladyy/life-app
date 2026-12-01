@@ -1,0 +1,36 @@
+# ---------- Force le HTTPS ----------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# Pas de liste des fichiers dans les dossiers
+Options -Indexes
+
+# Fichiers qui n'ont rien à faire en ligne
+<FilesMatch "(^\.|\.(zip|md|sh|sql|log|bak)$)">
+  Require all denied
+</FilesMatch>
+
+# ---------- En-têtes de sécurité ----------
+<IfModule mod_headers.c>
+  # Le navigateur n'utilisera plus que le HTTPS pour ce site (1 an)
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # Ce que la page a le droit de charger : uniquement le site lui-même,
+  # Open Food Facts (recherche + photos), et la lib de scan pour iPhone.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.openfoodfacts.org https://static.openfoodfacts.org; connect-src 'self' https://search.openfoodfacts.org https://world.openfoodfacts.org; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header always set X-Frame-Options "DENY"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
+</IfModule>
+
+# Le code de l'app est toujours revérifié auprès du serveur (mises à jour immédiates).
+# Requête légère : si rien n'a changé, le serveur répond « 304 » sans renvoyer le fichier.
+<FilesMatch "\.(html|js|css|webmanifest)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+  </IfModule>
+</FilesMatch>

@@ -1,2 +1,5 @@
 .claude/
 .DS_Store
+api/config.php
+api/vendor/
+dist/

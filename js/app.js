@@ -6,6 +6,7 @@ import { journalView } from './views/journal.js';
 import { gymView, gymTick } from './views/gym.js';
 import { progressView } from './views/progress.js';
 import { profileView } from './views/profile.js';
+import { initSync, onSync } from './sync.js';
 
 const ROUTES = {
   journal: { label: 'Journal', icon: 'food', view: journalView },
@@ -22,7 +23,7 @@ function applyTheme() {
 }
 
 function renderNav(r) {
-  document.getElementById('nav').innerHTML = `<div class="brand"><img src="icons/icon.svg" alt="">Life</div>` +
+  document.getElementById('nav').innerHTML = `<div class="brand"><img src="assets/icon.svg" alt="">Life</div>` +
     Object.entries(ROUTES).map(([k, v]) => `<a href="#${k}" class="${k === r ? 'on' : ''}" ${k === r ? 'aria-current="page"' : ''}>
       ${icon(v.icon)}<span>${v.label}</span>${k === 'sport' && state.active && r !== 'sport' ? '<i class="dot"></i>' : ''}</a>`).join('');
 }
@@ -43,6 +44,11 @@ document.addEventListener('click', e => {
   if (!el) return;
   const fn = actions[el.dataset.act];
   if (fn) { e.preventDefault(); fn(el, e); }
+});
+// Aucun formulaire ne recharge la page ; « Entrée » dans le formulaire de compte = valider
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.matches('[data-auth-form]')) actions.authSubmit?.();
 });
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-input]');
@@ -75,8 +81,18 @@ document.addEventListener('visibilitychange', () => {
   if (new Date().toDateString() !== lastDay) { lastDay = new Date().toDateString(); location.reload(); }
 });
 
+// Synchro : re-rendu quand des données arrivent d'un autre appareil (jamais pendant une saisie)
+let pendingRender = false;
+const busyTyping = () => sheetOpen() || document.activeElement?.matches('input, select, textarea');
+onSync(changed => {
+  if (!changed && current() !== 'profil') return;
+  if (busyTyping()) pendingRender = true; else render();
+});
+setInterval(() => { if (pendingRender && !busyTyping()) { pendingRender = false; render(); } }, 1500);
+
 render();
 gymTick();
+initSync();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

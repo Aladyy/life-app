@@ -6,16 +6,22 @@ const defaults = () => ({
   profile: {
     sex: 'm', age: 30, height: 178, weight: 75,
     activity: 1.55, goal: 'maintain', kcalOverride: null,
-    macros: { c: 50, p: 20, f: 30 }, waterGoal: 2500,
+    macroMode: 'auto',          // 'auto' (g/kg) ou 'grams' (macros d'un plan diet)
+    protKg: 2, fatKg: 0.8,      // mode auto
+    macroG: { p: 0, c: 0, f: 0 }, // mode grammes
+    waterGoal: 2500,
   },
   diary: {},            // { 'YYYY-MM-DD': { meals: {breakfast:[],lunch:[],dinner:[],snack:[]}, water: ml } }
   foods: { recent: [], custom: [] },
+  savedMeals: [],       // repas enregistrés : [{ id, name, items: [aliment + quantité] }]
   weights: [],          // [{ date, kg }]
   exercises: [],        // exercices perso
   routines: [],         // [{ id, name, items: [{ exId, sets, reps, rest }] }]
   sessions: [],         // séances terminées
   active: null,         // séance en cours
   settings: { theme: 'auto', rest: 90, onboarded: false },
+  tomb: {},             // { id supprimé: timestamp } — pour la synchro
+  u: 0,                 // dernière modification locale
 });
 
 function merge(d, s) {
@@ -26,26 +32,62 @@ function merge(d, s) {
   return s;
 }
 
+// Nettoie toute donnée venant de l'extérieur (fichier importé, serveur, stockage) :
+// identifiants et nombres ne peuvent contenir que des caractères sûrs, pour qu'aucune
+// donnée piégée ne puisse injecter du HTML/JS une fois affichée.
+const ID_KEYS = new Set(['id', 'exId', 'foodId', 'routineId', 'code']);
+const NUM_KEYS = new Set(['w', 'r', 'grams', 'kcal', 'p', 'c', 'f', 'fib', 'sug', 'sat', 'salt', 'kg', 'sets', 'reps', 'rest',
+  'target', 'start', 'end', 'serving', 'age', 'height', 'weight', 'activity', 'waterGoal', 'kcalOverride', 'total', 'water', 'u', 'kcalHint',
+  'protKg', 'fatKg', 'portions']);
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export function sanitize(v, key = '') {
+  if (Array.isArray(v)) return v.map(x => sanitize(x, key));
+  if (v && typeof v === 'object') {
+    const o = {};
+    for (const k of Object.keys(v)) if (!BAD_KEYS.has(k)) o[k] = sanitize(v[k], k);
+    return o;
+  }
+  if (typeof v === 'string') {
+    if (ID_KEYS.has(key)) return v.replace(/[^\w:.\-]/g, '_').slice(0, 100);
+    if (NUM_KEYS.has(key)) return v.replace(/[^0-9.,\-]/g, '').slice(0, 16);
+    if (key === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '1970-01-01';
+    if (key === 'img') return /^https:\/\//.test(v) ? v : null;
+    return v.slice(0, 500);
+  }
+  if (typeof v === 'number' && !Number.isFinite(v)) return 0;
+  return v;
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return merge(defaults(), JSON.parse(raw));
+    if (raw) return merge(defaults(), sanitize(JSON.parse(raw)));
   } catch (e) { console.warn('load failed', e); }
   return defaults();
 }
 
 export const state = load();
 
-export function save() {
+// Appelés après chaque modification locale (utilisé par la synchro)
+export const saveHooks = [];
+
+export function save({ silent = false } = {}) {
+  if (!silent) state.u = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { console.error('save failed', e); }
+  if (!silent) saveHooks.forEach(f => f());
 }
 
-export function replaceState(obj) {
-  const fresh = merge(defaults(), obj);
+export function replaceState(obj, { silent = false } = {}) {
+  const fresh = merge(defaults(), sanitize(obj));
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, fresh);
-  save();
+  save({ silent });
+}
+
+// Mémorise une suppression pour qu'elle se propage aux autres appareils
+export function tomb(id) {
+  (state.tomb ||= {})[id] = Date.now();
 }
 
 export function resetAll() { localStorage.removeItem(KEY); }
@@ -67,14 +109,22 @@ export function targets(p = state.profile) {
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'f' ? -161 : 5);
   const tdee = bmr * p.activity;
   const adj = { lose: -500, maintain: 0, gain: 300 }[p.goal] ?? 0;
+  const base = { bmr: Math.round(bmr), tdee: Math.round(tdee) };
+
+  // Mode « mes grammes » : les macros d'un plan diet, saisies telles quelles
+  if (p.macroMode === 'grams') {
+    const g = p.macroG || {};
+    const P = Math.round(+g.p || 0), C = Math.round(+g.c || 0), F = Math.round(+g.f || 0);
+    const fromMacros = P * 4 + C * 4 + F * 9;
+    return { ...base, kcal: Math.round(p.kcalOverride || fromMacros || tdee + adj), p: P, c: C, f: F, fromMacros };
+  }
+
+  // Mode automatique : protéines et lipides en g/kg, les glucides prennent le reste des calories
   const kcal = Math.round(p.kcalOverride || tdee + adj);
-  const m = p.macros;
-  return {
-    bmr: Math.round(bmr), tdee: Math.round(tdee), kcal,
-    p: Math.round(kcal * m.p / 100 / 4),
-    c: Math.round(kcal * m.c / 100 / 4),
-    f: Math.round(kcal * m.f / 100 / 9),
-  };
+  const P = Math.round((p.protKg ?? 2) * p.weight);
+  const F = Math.round((p.fatKg ?? 0.8) * p.weight);
+  const C = Math.max(0, Math.round((kcal - P * 4 - F * 9) / 4));
+  return { ...base, kcal, p: P, c: C, f: F, fromMacros: P * 4 + C * 4 + F * 9 };
 }
 
 export function entryNut(e) {

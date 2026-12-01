@@ -1,5 +1,5 @@
 // Progrès : poids, calories, entraînement, records.
-import { state, save, dk, addDays, parseDk, dayTotals, hasEntries, targets, num } from '../store.js';
+import { state, save, dk, addDays, parseDk, dayTotals, hasEntries, targets, num, tomb } from '../store.js';
 import { icon } from '../icons.js';
 import { actions, refresh, esc, fr, fr0, r0, lineChart, barChart, openSheet, sheetHead, toast, relDay } from '../ui.js';
 import { exById, fmtSet, setScore } from './gym.js';
@@ -99,6 +99,7 @@ Object.assign(actions, {
         <div class="end tnum">${fr(x.kg)} kg</div><button class="icon-btn" data-act="delWeight" data-d="${x.date}" aria-label="Supprimer">${icon('trash')}</button></div>`).join('')}</div>`);
   },
   delWeight: el => {
+    tomb('w:' + el.dataset.d);
     state.weights = state.weights.filter(x => x.date !== el.dataset.d);
     save(); refresh(); actions.weightHistory();
   },

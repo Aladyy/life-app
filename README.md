@@ -24,6 +24,17 @@ L'app doit être servie en **HTTPS** pour s'installer, marcher hors ligne et uti
 - iPhone : Safari → Partager → « Sur l'écran d'accueil »
 - Android / PC (Chrome, Edge) : icône « Installer » dans la barre d'adresse
 
+## Compte et synchronisation (hébergement PHP)
+
+Hébergée chez un hébergeur PHP + MySQL (PlanetHoster par exemple), l'app propose un compte et la synchronisation entre appareils (`api/index.php`). Le guide pas à pas est dans **[TUTO-PLANETHOSTER.md](TUTO-PLANETHOSTER.md)**. Le zip à téléverser se crée avec `./scripts/build-zip.sh`.
+
+## Mise en ligne automatique
+
+Chaque envoi sur la branche `main` de GitHub met le site à jour sur life.alady.fr, en environ une minute
+(`.github/workflows/deploy.yml`, envoi en FTPS). Les identifiants FTP sont des secrets du dépôt GitHub.
+`api/config.php` et `api/vendor/` restent uniquement sur le serveur et ne sont jamais modifiés par le déploiement.
+Le zip (`./scripts/build-zip.sh`) reste disponible pour une mise en ligne manuelle.
+
 ## Structure
 
 ```

@@ -1,0 +1,73 @@
+# Mise en ligne automatique sur life.alady.fr (PlanetHoster) à chaque envoi sur la branche main.
+#
+# Identifiants FTP : secrets du dépôt (Settings → Secrets and variables → Actions) :
+#   FTP_SERVER   ex. node88-eu.n0c.com
+#   FTP_USERNAME ex. life@alady.fr
+#   FTP_PASSWORD
+#
+# Ne sont JAMAIS envoyés ni supprimés sur le serveur : api/config.php et api/vendor/ (ils ne sont pas dans le dépôt,
+# et l'outil ne supprime que les fichiers qu'il a lui-même déposés).
+name: Mise en ligne
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+# un seul déploiement à la fois ; un nouvel envoi annule celui en attente
+concurrency:
+  group: deploy-life
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Vérifier que les identifiants FTP sont configurés
+        id: check
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          if [ -z "$FTP_SERVER" ]; then
+            echo "Secrets FTP absents : rien n'est mis en ligne (voir le haut de ce fichier)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Récupérer le code
+        if: steps.check.outputs.ok == 'true'
+        # actions/checkout v7.0.1 (épinglé sur son commit)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Préparer le dossier à envoyer
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          mkdir -p public
+          cp -R index.html .htaccess manifest.webmanifest sw.js css js assets api public/
+          rm -f public/api/config.php
+          # nouvelle version de l'app à chaque envoi : les téléphones récupèrent la mise à jour
+          sed -i "s/const VERSION = '[^']*'/const VERSION = 'life-${GITHUB_SHA::7}'/" public/sw.js
+          grep -n "const VERSION" public/sw.js
+
+      - name: Envoyer sur le serveur (FTPS)
+        if: steps.check.outputs.ok == 'true'
+        # SamKirkland/FTP-Deploy-Action v4.4.0 (épinglé sur son commit)
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./public/
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            api/config.php
+            api/vendor/**

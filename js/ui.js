@@ -10,7 +10,8 @@ export const r0 = n => Math.round(n || 0);
 export const r1 = n => Math.round((n || 0) * 10) / 10;
 export const fr = n => r1(n).toLocaleString('fr-FR');
 export const fr0 = n => r0(n).toLocaleString('fr-FR');
-export const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+// minuscules, sans accents, « œ » -> « oe » (pour que « oeuf » trouve « Œuf »)
+export const norm = s => (s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export function relDay(ts) {
   const d = new Date(ts); d.setHours(0, 0, 0, 0);
