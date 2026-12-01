@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { actions, refresh, esc, fr, fr0, r0, lineChart, barChart, openSheet, sheetHead, toast, relDay } from '../ui.js';
 import { exById, fmtSet, setScore } from './gym.js';
 import { weightCardBody, tdeeCard, measuresCard } from '../body.js';
+import '../share.js';
 
 const short = k => parseDk(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
@@ -38,7 +39,8 @@ export function progressView() {
   const records = [...rec.entries()].sort((a, b) => b[1].last - a[1].last);
 
   return `
-  <div class="page-head"><h1>Progrès</h1></div>
+  <div class="page-head"><h1>Progrès</h1>
+    <button class="btn sm primary" data-act="shareProgress">${icon('upload')} Partager</button></div>
   <div class="grid-2 even">
     <div class="card">
       <div class="card-head"><h2>Poids</h2><span class="sub">${lastW ? 'Pesée ' + relDay(parseDk(lastW.date)) : ''}</span></div>

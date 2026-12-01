@@ -510,3 +510,10 @@ textarea.input { height: auto; padding: 10px 12px; line-height: 1.4; resize: ver
 .stat.measure { text-align: left; display: grid; gap: 2px; box-shadow: none; }
 .stat.measure b { font-size: 17px; }
 .stat.measure.on { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- Partage de progression ---------- */
+.share-preview { display: grid; place-items: center; background: var(--surface-2); border-radius: 16px; padding: 12px; }
+.share-img { display: block; object-fit: contain; background: #0b0d10; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); max-width: 100%; }
+.share-img.story { height: min(46dvh, 420px); width: auto; aspect-ratio: 9 / 16; }
+.share-img.post { width: min(100%, 320px); aspect-ratio: 1; }
+.share-toggles { display: grid; gap: 6px; }
