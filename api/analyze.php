@@ -133,20 +133,23 @@ function aiClient(array $cfg): Client
     return new Client(apiKey: $key);
 }
 
-// Quota journalier partagé photo + texte (protège la facture même si un compte était compromis)
-function takeQuota(int $uid, array $cfg): array
+// Quota journalier (protège la facture même si un compte était compromis).
+// « photo » = analyses nutrition (photo, texte, formats) ; « finance » = questions à l'assistant budget.
+function takeQuota(int $uid, array $cfg, string $kind = 'photo'): array
 {
-    $limit = (int)($cfg['photo_daily_limit'] ?? 30);
+    [$table, $limit] = $kind === 'finance'
+        ? ['life_usage_fin', (int)($cfg['finance_daily_limit'] ?? 40)]
+        : ['life_usage', (int)($cfg['photo_daily_limit'] ?? 30)];
     $day = gmdate('Y-m-d');
     db()->exec(isSqlite()
-        ? 'CREATE TABLE IF NOT EXISTS life_usage (user_id INTEGER NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (user_id, day))'
-        : 'CREATE TABLE IF NOT EXISTS life_usage (user_id INT UNSIGNED NOT NULL, day CHAR(10) NOT NULL, n INT UNSIGNED NOT NULL, PRIMARY KEY (user_id, day)) ENGINE=InnoDB');
-    $st = db()->prepare('SELECT n FROM life_usage WHERE user_id = ? AND day = ?');
+        ? "CREATE TABLE IF NOT EXISTS $table (user_id INTEGER NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (user_id, day))"
+        : "CREATE TABLE IF NOT EXISTS $table (user_id INT UNSIGNED NOT NULL, day CHAR(10) NOT NULL, n INT UNSIGNED NOT NULL, PRIMARY KEY (user_id, day)) ENGINE=InnoDB");
+    $st = db()->prepare("SELECT n FROM $table WHERE user_id = ? AND day = ?");
     $st->execute([$uid, $day]);
     $used = (int)($st->fetch()['n'] ?? 0);
     if ($used >= $limit) out(429, ['error' => 'photo_quota', 'limit' => $limit]);
-    if ($used === 0) db()->prepare('INSERT INTO life_usage (user_id, day, n) VALUES (?, ?, 1)')->execute([$uid, $day]);
-    else db()->prepare('UPDATE life_usage SET n = n + 1 WHERE user_id = ? AND day = ?')->execute([$uid, $day]);
+    if ($used === 0) db()->prepare("INSERT INTO $table (user_id, day, n) VALUES (?, ?, 1)")->execute([$uid, $day]);
+    else db()->prepare("UPDATE $table SET n = n + 1 WHERE user_id = ? AND day = ?")->execute([$uid, $day]);
     return [$limit, $used];
 }
 
@@ -308,4 +311,54 @@ function productFormats(int $uid, array $in, array $cfg): void
         if ($label !== '' && $g > 0 && $g <= 5000) $formats[] = ['label' => $label, 'grams' => $g];
     }
     out(200, ['formats' => $formats, 'note' => mb_substr((string)($input['note'] ?? ''), 0, 300), 'left' => max(0, $limit - $used - 1)]);
+}
+
+// ---------- Assistant budget ----------
+const FIN_SYSTEM = <<<TXT
+Tu es l'assistant budget personnel de l'utilisateur, dans son application. Tu réponds en français, de façon
+concrète et brève (quelques phrases ou une courte liste), avec les montants en euros.
+
+Règles :
+- Tu t'appuies uniquement sur le résumé de ses opérations fourni ci-dessous. Si une information n'y est pas
+  (solde du compte, autre compte, autre période), dis-le simplement au lieu de l'inventer.
+- Ton rôle : analyser ses dépenses, repérer les écarts (par rapport au mois précédent, à sa moyenne, à ses budgets),
+  les abonnements, les dépenses qui se répètent, et proposer des pistes d'économies et des budgets réalistes.
+- Tu ne donnes pas de conseil en investissement, placement, crédit, crypto ou bourse : si on te le demande,
+  explique que ce n'est pas ton rôle et suggère un conseiller financier.
+- Tu ne peux faire aucune opération sur son compte (virement, paiement, résiliation) : tu peux seulement expliquer
+  ce qu'il pourrait faire lui-même.
+- Reste bienveillant et factuel, sans jugement. Tu peux utiliser **gras** et des listes à tirets.
+TXT;
+
+function financeChat(int $uid, array $in, array $cfg): void
+{
+    $client = aiClient($cfg);
+    $context = mb_substr((string)($in['context'] ?? ''), 0, 30000);
+    $msgs = [];
+    foreach (array_slice((array)($in['messages'] ?? []), -12) as $m) {
+        $role = ($m['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
+        $text = trim(mb_substr((string)($m['content'] ?? ''), 0, 2000));
+        if ($text === '') continue;
+        if ($msgs && end($msgs)['role'] === $role) { $msgs[count($msgs) - 1]['content'] .= "\n\n" . $text; continue; }
+        $msgs[] = ['role' => $role, 'content' => $text];
+    }
+    while ($msgs && $msgs[0]['role'] !== 'user') array_shift($msgs);
+    if (!$msgs || end($msgs)['role'] !== 'user' || $context === '') out(400, ['error' => 'bad_text']);
+
+    [$limit, $used] = takeQuota($uid, $cfg, 'finance');
+    $msg = callClaude(fn() => $client->beta->messages->create(
+        model: AI_MODEL,
+        maxTokens: 16000,
+        system: FIN_SYSTEM . "\n\nRésumé de ses opérations (anonymisé) :\n" . $context,
+        messages: $msgs,
+        outputConfig: ['effort' => 'medium'],
+        fallbacks: 'default',
+        betas: ['server-side-fallback-2026-07-01'],
+        requestOptions: ['timeout' => 90, 'maxRetries' => 1],
+    ));
+    if ($msg->stopReason === 'refusal') out(422, ['error' => 'photo_refused']);
+    $text = '';
+    foreach ($msg->content as $block) if ($block->type === 'text') $text .= $block->text;
+    if (trim($text) === '') out(502, ['error' => 'photo_failed']);
+    out(200, ['text' => mb_substr($text, 0, 8000), 'left' => max(0, $limit - $used - 1)]);
 }

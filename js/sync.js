@@ -104,6 +104,14 @@ export function mergeStates(local, remote) {
   for (const x of (remoteNewer ? local.measures : remote.measures) || []) mm.set(x.date, x);
   for (const x of (remoteNewer ? remote.measures : local.measures) || []) mm.set(x.date, x);
   out.measures = [...mm.values()].filter(x => !tomb['m:' + x.date]);
+  const lf = local.finance || {}, rf = remote.finance || {}, nf = remoteNewer ? rf : lf;
+  out.finance = {
+    tx: byId(lf.tx, rf.tx, tomb, remoteNewer),
+    rules: byId(lf.rules, rf.rules, tomb, remoteNewer),
+    budgets: { ...(remoteNewer ? lf.budgets : rf.budgets), ...(nf.budgets || {}) },
+    // le côté le plus récent décide, y compris quand le code a été retiré (null)
+    pin: 'pin' in nf ? nf.pin : ((remoteNewer ? lf.pin : rf.pin) ?? null),
+  };
 
   // séance en cours : on garde la plus récente, sauf si elle a déjà été terminée ailleurs
   if (out.active && out.sessions.some(s => s.id === out.active.id)) out.active = null;

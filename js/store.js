@@ -16,7 +16,8 @@ const defaults = () => ({
   foods: { recent: [], custom: [] },
   savedMeals: [],       // repas enregistrés : [{ id, name, items: [aliment + quantité] }]
   weights: [],          // [{ date, kg }]
-  measures: [],         // mensurations en cm : [{ date, waist, hips, chest, arm, thigh }]
+  measures: [],
+  finance: { tx: [], rules: [], budgets: {}, pin: null },   // Budget : opérations importées, règles de catégorie, budgets, code         // mensurations en cm : [{ date, waist, hips, chest, arm, thigh }]
   exercises: [],        // exercices perso
   routines: [],         // [{ id, name, items: [{ exId, sets, reps, rest }] }]
   sessions: [],         // séances terminées
@@ -40,7 +41,7 @@ function merge(d, s) {
 const ID_KEYS = new Set(['id', 'exId', 'foodId', 'routineId', 'code']);
 const NUM_KEYS = new Set(['w', 'r', 'grams', 'kcal', 'p', 'c', 'f', 'fib', 'sug', 'sat', 'salt', 'kg', 'sets', 'reps', 'rest',
   'target', 'start', 'end', 'serving', 'age', 'height', 'weight', 'activity', 'waterGoal', 'kcalOverride', 'total', 'water', 'u', 'kcalHint',
-  'protKg', 'fatKg', 'portions', 'rate', 'weighDay', 'waist', 'hips', 'chest', 'arm', 'thigh']);
+  'protKg', 'fatKg', 'portions', 'rate', 'weighDay', 'waist', 'hips', 'chest', 'arm', 'thigh', 'amount']);
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 export function sanitize(v, key = '') {
   if (Array.isArray(v)) return v.map(x => sanitize(x, key));

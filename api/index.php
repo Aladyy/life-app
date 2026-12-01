@@ -10,6 +10,7 @@
  *   pull                     GET   (auth)                  -> {rev, data, updated}
  *   push                     POST  (auth) {rev, data}      -> {rev} | 409 {conflict, rev, data}
  *   analyze                  POST  (auth) {image: base64 JPEG, hint?} -> {items, note, left}
+ *   finance_chat             POST  (auth) {messages: [{role, content}], context} -> {text, left}
  *   formats                  POST  (auth) {name, brand?, code?, serving?, pack?, unit?} -> {formats: [{label, grams}], note, left}
  *   estimate                 POST  (auth) {text}  (ex. « 1 paquet de Palmito LU ») -> {items, note, left}
  *   delete_account           POST  (auth) {password}
@@ -264,6 +265,12 @@ switch ($a) {
         $uid = authUser();
         require __DIR__ . '/analyze.php';
         estimateFood($uid, input(), $cfg);
+
+    case 'finance_chat':
+        requirePost();
+        $uid = authUser();
+        require __DIR__ . '/analyze.php';
+        financeChat($uid, input(), $cfg);
 
     case 'formats':
         requirePost();

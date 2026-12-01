@@ -14,4 +14,6 @@ return [
     // Analyse photo des repas (optionnel) : clé API Anthropic + nombre max d'analyses par jour et par compte
     'anthropic_api_key' => '',
     'photo_daily_limit' => 30,
+    // Assistant budget : nombre max de questions par jour et par compte
+    'finance_daily_limit' => 40,
 ];

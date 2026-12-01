@@ -6,12 +6,14 @@ import { journalView } from './views/journal.js';
 import { gymView, gymTick } from './views/gym.js';
 import { progressView } from './views/progress.js';
 import { profileView } from './views/profile.js';
+import { budgetView } from './views/budget.js';
 import { initSync, onSync } from './sync.js';
 
 const ROUTES = {
   journal: { label: 'Journal', icon: 'food', view: journalView },
   sport: { label: 'Sport', icon: 'dumbbell', view: gymView },
   progres: { label: 'Progrès', icon: 'chart', view: progressView },
+  budget: { label: 'Budget', icon: 'wallet', view: budgetView },
   profil: { label: 'Profil', icon: 'user', view: profileView },
 };
 const current = () => { const h = location.hash.slice(1); return ROUTES[h] ? h : 'journal'; };
