@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { actions, refresh, esc, r0, fr, fr0, norm, openSheet, refreshSheet, closeSheet, sheetHead, toast, confirmSheet } from '../ui.js';
 import { searchOFF, fetchProduct, scanBarcode } from '../off.js';
 import { sync, apiPost } from '../sync.js';
+import { checkInDue, checkInCard } from '../body.js';
 
 let cur = dk();
 export const setJournalDay = k => { cur = k; };
@@ -51,6 +52,7 @@ export function journalView() {
   <div class="grid-2">
     <div class="stack sticky-col">
       ${onboard}
+      ${cur === dk() && state.settings.onboarded && checkInDue() ? checkInCard() : ''}
       <div class="card">
         <div class="summary">
           ${ring(tot.kcal, t.kcal)}

@@ -100,6 +100,10 @@ export function mergeStates(local, remote) {
   for (const x of (remoteNewer ? local.weights : remote.weights) || []) w.set(x.date, x);
   for (const x of (remoteNewer ? remote.weights : local.weights) || []) w.set(x.date, x);
   out.weights = [...w.values()].filter(x => !tomb['w:' + x.date]);
+  const mm = new Map();
+  for (const x of (remoteNewer ? local.measures : remote.measures) || []) mm.set(x.date, x);
+  for (const x of (remoteNewer ? remote.measures : local.measures) || []) mm.set(x.date, x);
+  out.measures = [...mm.values()].filter(x => !tomb['m:' + x.date]);
 
   // séance en cours : on garde la plus récente, sauf si elle a déjà été terminée ailleurs
   if (out.active && out.sessions.some(s => s.id === out.active.id)) out.active = null;

@@ -3,6 +3,7 @@ import { state, save, targets, replaceState, resetAll, dk, num } from '../store.
 import { icon } from '../icons.js';
 import { actions, refresh, esc, fr, fr0, confirmSheet, toast } from '../ui.js';
 import { sync, auth, logout, deleteAccount, syncNow } from '../sync.js';
+import { rateOf, DAYS, fr2 } from '../body.js';
 
 const ACTIVITY = [
   [1.2, 'Sédentaire', 'Bureau, peu de marche'],
@@ -68,7 +69,7 @@ export function profileView() {
         </div>
         <p class="muted small" style="margin-top:14px">${p.macroMode === 'grams'
           ? `Macros de ton plan diet${p.kcalOverride ? ', calories saisies à la main' : ', calories calculées depuis tes grammes'}. Dépense estimée : Mifflin-St Jeor × activité.`
-          : `Calories : formule de Mifflin-St Jeor × niveau d'activité${p.goal === 'lose' ? ', −500 kcal pour perdre ~0,5 kg/semaine' : p.goal === 'gain' ? ', +300 kcal pour une prise de masse propre' : ''}.${p.kcalOverride ? ' <b>Objectif manuel actif.</b>' : ''} Macros : protéines et lipides en g/kg, glucides = le reste.`}</p>
+          : `Calories : formule de Mifflin-St Jeor × niveau d'activité${p.goal === 'lose' ? `, −${fr0(rateOf(p) * 1100)} kcal pour perdre ${fr2(rateOf(p))} kg/semaine` : p.goal === 'gain' ? `, +${fr0(rateOf(p) * 1100)} kcal pour prendre ${fr2(rateOf(p))} kg/semaine` : ''}.${p.kcalOverride ? ' <b>Objectif manuel actif.</b>' : ''} Macros : protéines et lipides en g/kg, glucides = le reste.`}</p>
       </div>
     </div>
 
@@ -83,6 +84,10 @@ export function profileView() {
           <label class="field full"><span>Activité</span>
             <select class="input" data-change="prof" data-k="activity">${ACTIVITY.map(([v, l, d]) => `<option value="${v}" ${+p.activity === v ? 'selected' : ''}>${l} — ${d}</option>`).join('')}</select></label>
           <div class="field full"><span>Objectif</span>${seg('goal', [['lose', 'Perdre'], ['maintain', 'Maintenir'], ['gain', 'Prendre']], p.goal)}</div>
+          ${p.goal !== 'maintain' ? `<div class="field full"><span>Rythme visé</span>${seg('rate', (p.goal === 'gain' ? [0.1, 0.25, 0.5] : [0.25, 0.5, 0.75, 1]).map(r => [r, `${fr2(r)} kg/sem`]), rateOf(p))}
+            <p class="muted small">${p.goal === 'lose' ? 'En sèche, 0,5 à 1 % de ton poids par semaine préserve mieux le muscle.' : 'Une prise lente limite la prise de gras.'}</p></div>` : ''}
+          <label class="field full"><span>Jour de pesée</span>
+            <select class="input" data-change="setting" data-k="weighDay">${[1, 2, 3, 4, 5, 6, 0].map(d => `<option value="${d}" ${(state.settings.weighDay ?? 1) === d ? 'selected' : ''}>${DAYS[d][0].toUpperCase() + DAYS[d].slice(1)}</option>`).join('')}</select></label>
         </div>
       </div>
 

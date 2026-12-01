@@ -6,6 +6,7 @@ const defaults = () => ({
   profile: {
     sex: 'm', age: 30, height: 178, weight: 75,
     activity: 1.55, goal: 'maintain', kcalOverride: null,
+    rate: 0.5,                  // rythme visé en kg / semaine (perte ou prise)
     macroMode: 'auto',          // 'auto' (g/kg) ou 'grams' (macros d'un plan diet)
     protKg: 2, fatKg: 0.8,      // mode auto
     macroG: { p: 0, c: 0, f: 0 }, // mode grammes
@@ -15,11 +16,12 @@ const defaults = () => ({
   foods: { recent: [], custom: [] },
   savedMeals: [],       // repas enregistrés : [{ id, name, items: [aliment + quantité] }]
   weights: [],          // [{ date, kg }]
+  measures: [],         // mensurations en cm : [{ date, waist, hips, chest, arm, thigh }]
   exercises: [],        // exercices perso
   routines: [],         // [{ id, name, items: [{ exId, sets, reps, rest }] }]
   sessions: [],         // séances terminées
   active: null,         // séance en cours
-  settings: { theme: 'auto', rest: 90, onboarded: false },
+  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1 },
   tomb: {},             // { id supprimé: timestamp } — pour la synchro
   u: 0,                 // dernière modification locale
 });
@@ -38,7 +40,7 @@ function merge(d, s) {
 const ID_KEYS = new Set(['id', 'exId', 'foodId', 'routineId', 'code']);
 const NUM_KEYS = new Set(['w', 'r', 'grams', 'kcal', 'p', 'c', 'f', 'fib', 'sug', 'sat', 'salt', 'kg', 'sets', 'reps', 'rest',
   'target', 'start', 'end', 'serving', 'age', 'height', 'weight', 'activity', 'waterGoal', 'kcalOverride', 'total', 'water', 'u', 'kcalHint',
-  'protKg', 'fatKg', 'portions']);
+  'protKg', 'fatKg', 'portions', 'rate', 'weighDay', 'waist', 'hips', 'chest', 'arm', 'thigh']);
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 export function sanitize(v, key = '') {
   if (Array.isArray(v)) return v.map(x => sanitize(x, key));
@@ -108,7 +110,9 @@ export function day(k) {
 export function targets(p = state.profile) {
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'f' ? -161 : 5);
   const tdee = bmr * p.activity;
-  const adj = { lose: -500, maintain: 0, gain: 300 }[p.goal] ?? 0;
+  // 1 kg de masse corporelle ≈ 7 700 kcal -> 1 100 kcal/jour pour 1 kg/semaine
+  const rate = +p.rate || (p.goal === 'gain' ? 0.25 : 0.5);
+  const adj = p.goal === 'lose' ? -rate * 1100 : p.goal === 'gain' ? rate * 1100 : 0;
   const base = { bmr: Math.round(bmr), tdee: Math.round(tdee) };
 
   // Mode « mes grammes » : les macros d'un plan diet, saisies telles quelles

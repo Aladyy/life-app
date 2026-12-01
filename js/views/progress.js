@@ -3,6 +3,7 @@ import { state, save, dk, addDays, parseDk, dayTotals, hasEntries, targets, num,
 import { icon } from '../icons.js';
 import { actions, refresh, esc, fr, fr0, r0, lineChart, barChart, openSheet, sheetHead, toast, relDay } from '../ui.js';
 import { exById, fmtSet, setScore } from './gym.js';
+import { weightCardBody, tdeeCard, measuresCard } from '../body.js';
 
 const short = k => parseDk(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
@@ -11,8 +12,6 @@ export function progressView() {
   // Poids
   const w = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
   const lastW = w.at(-1);
-  const ref = w.filter(x => x.date <= addDays(dk(), -30)).at(-1) || w[0];
-  const delta = lastW && ref && lastW !== ref ? lastW.kg - ref.kg : null;
 
   // Calories 14 j
   const days = Array.from({ length: 14 }, (_, i) => addDays(dk(), i - 13));
@@ -43,17 +42,11 @@ export function progressView() {
   <div class="grid-2 even">
     <div class="card">
       <div class="card-head"><h2>Poids</h2><span class="sub">${lastW ? 'Pesée ' + relDay(parseDk(lastW.date)) : ''}</span></div>
-      <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px">
-        <span class="big-num tnum">${lastW ? fr(lastW.kg) : '—'}</span><span class="muted">kg</span>
-        ${delta != null ? `<span class="delta ${delta <= 0 ? 'down' : 'up'} tnum">${delta > 0 ? '+' : ''}${fr(delta)} kg</span><span class="muted small">depuis ${short(ref.date)}</span>` : ''}
-      </div>
-      ${lineChart(w.slice(-60).map(x => ({ label: short(x.date), v: x.kg })))}
-      <div style="display:flex;gap:8px;margin-top:12px">
-        <div class="input-unit" style="flex:1"><input id="w-in" class="input tnum" inputmode="decimal" placeholder="Poids du jour" value=""><em>kg</em></div>
-        <button class="btn primary" data-act="addWeight">${icon('plus')} Ajouter</button>
-      </div>
-      ${w.length ? `<button class="btn sm ghost" style="margin-top:6px" data-act="weightHistory">Voir l'historique</button>` : ''}
+      ${weightCardBody()}
     </div>
+
+    ${tdeeCard()}
+    ${measuresCard()}
 
     <div class="card">
       <div class="card-head"><h2>Calories · 14 jours</h2><span class="sub">objectif ${fr0(t.kcal)}</span></div>
@@ -83,15 +76,6 @@ export function progressView() {
 }
 
 Object.assign(actions, {
-  addWeight: () => {
-    const kg = num(document.getElementById('w-in').value);
-    if (!(kg > 20 && kg < 400)) return toast('Poids invalide');
-    const today = dk();
-    state.weights = state.weights.filter(x => x.date !== today);
-    state.weights.push({ date: today, kg });
-    state.profile.weight = kg;
-    save(); refresh(); toast('Pesée enregistrée', 'check');
-  },
   weightHistory: () => {
     const w = [...state.weights].sort((a, b) => b.date.localeCompare(a.date));
     openSheet(() => `${sheetHead('Historique du poids')}
