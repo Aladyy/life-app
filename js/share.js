@@ -43,7 +43,10 @@ function stats() {
 }
 
 // ---------- Dessin ----------
-const C = { bg1: '#0b0d10', bg2: '#141a12', text: '#f2f5f0', muted: '#9aa3a0', accent: '#a3e635', card: 'rgba(255,255,255,0.06)', line: 'rgba(255,255,255,0.10)' };
+const C = { bg1: '#0a0a0a', bg2: '#17140a', text: '#fffaeb', muted: '#aaa48e', accent: '#fdd201', card: 'rgba(255,255,255,0.06)', line: 'rgba(253,210,1,0.25)' };
+// logo étoile (même fichier que l'icône de l'app), chargé une fois
+const LOGO = new Image();
+const logoReady = new Promise(r => { LOGO.onload = LOGO.onerror = r; LOGO.src = 'assets/icon.svg'; });
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, system-ui, sans-serif';
 
 function rr(ctx, x, y, w, h, r) {
@@ -62,10 +65,8 @@ function fitText(ctx, s, x, y, size, maxW, color, weight = 700) {
   ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
 }
 function logo(ctx, x, y, s) {
-  rr(ctx, x, y, s, s, s * 0.22); ctx.fillStyle = '#1a1f16'; ctx.fill();
-  ctx.save(); ctx.translate(x, y); ctx.scale(s / 512, s / 512);
-  ctx.beginPath(); ctx.moveTo(96, 268); ctx.lineTo(172, 268); ctx.lineTo(212, 176); ctx.lineTo(276, 356); ctx.lineTo(320, 236); ctx.lineTo(346, 268); ctx.lineTo(416, 268);
-  ctx.strokeStyle = C.accent; ctx.lineWidth = 40; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore();
+  if (LOGO.naturalWidth) { ctx.drawImage(LOGO, x, y, s, s); return; }
+  rr(ctx, x, y, s, s, s * 0.22); ctx.fillStyle = C.accent; ctx.fill();
 }
 function chartLine(ctx, pts, x, y, w, h) {
   if (pts.length < 2) return;
@@ -73,7 +74,7 @@ function chartLine(ctx, pts, x, y, w, h) {
   if (max - min < 0.5) { min -= 0.5; max += 0.5; }
   const px = i => x + w * i / (pts.length - 1), py = v => y + h - (v - min) / (max - min) * h;
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, 'rgba(163,230,53,0.35)'); g.addColorStop(1, 'rgba(163,230,53,0)');
+  g.addColorStop(0, 'rgba(253,210,1,0.35)'); g.addColorStop(1, 'rgba(253,210,1,0)');
   ctx.beginPath(); pts.forEach((v, i) => i ? ctx.lineTo(px(i), py(v)) : ctx.moveTo(px(i), py(v)));
   ctx.lineTo(px(pts.length - 1), y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
   ctx.beginPath(); pts.forEach((v, i) => i ? ctx.lineTo(px(i), py(v)) : ctx.moveTo(px(i), py(v)));
@@ -99,7 +100,7 @@ function draw(s) {
   const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, C.bg1); bg.addColorStop(1, C.bg2);
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   const glow = ctx.createRadialGradient(W * 0.85, H * 0.12, 0, W * 0.85, H * 0.12, W * 0.7);
-  glow.addColorStop(0, 'rgba(163,230,53,0.18)'); glow.addColorStop(1, 'rgba(163,230,53,0)');
+  glow.addColorStop(0, 'rgba(253,210,1,0.16)'); glow.addColorStop(1, 'rgba(253,210,1,0)');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
 
   // en-tête
@@ -152,6 +153,7 @@ function draw(s) {
 }
 
 async function render() {
+  await logoReady;
   const c = draw(stats());
   imgBlob = await new Promise(r => c.toBlob(r, 'image/png'));
   if (imgUrl) URL.revokeObjectURL(imgUrl);

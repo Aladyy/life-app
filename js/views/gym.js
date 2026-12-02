@@ -129,7 +129,7 @@ function homeView() {
       <div class="main"><div class="name">${esc(s.name)}</div>
       <div class="meta">${relDay(s.start)} · ${dur(s.end - s.start)} · ${setCount(s)} séries</div></div>
       <div class="end tnum">${volume(s) ? fr0(volume(s)) + '<small>kg soulevés</small>' : ''}</div></button>`).join('')}</div>`
-    : `<div class="empty">Tes séances terminées apparaîtront ici.</div>`}</div>`;
+    : `<div class="mascot-empty"><img src="assets/mascot.png" alt="" width="426" height="560"><p>Tes séances terminées apparaîtront ici.</p></div>`}</div>`;
 }
 
 function sessionView() {

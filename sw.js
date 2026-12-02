@@ -5,7 +5,7 @@ const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/store.js', 'js/ui.js', 'js/icons.js', 'js/data.js', 'js/off.js', 'js/exmedia.js', 'js/sync.js', 'js/body.js', 'js/share.js', 'js/fin.js', 'js/views/budget.js',
   'js/views/journal.js', 'js/views/gym.js', 'js/views/progress.js', 'js/views/profile.js',
-  'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-180.png',
+  'assets/icon.svg', 'assets/logo.svg', 'assets/mascot.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-180.png', 'assets/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', e => {

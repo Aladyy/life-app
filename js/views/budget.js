@@ -26,6 +26,7 @@ export function budgetView() {
   month ||= latestMonth();
   if (!f.tx.length) return `
     <div class="page-head"><h1>Budget</h1></div>
+    <div class="mascot-empty hello"><img src="assets/mascot.png" alt="" width="426" height="560"></div>
     <div class="card hero">
       <div class="eyebrow">Pour commencer</div>
       <h2>Importe ton relevé bancaire</h2>
