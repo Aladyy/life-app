@@ -1,6 +1,7 @@
 // Progrès : poids, calories, entraînement, records.
 import { state, save, dk, addDays, parseDk, dayTotals, hasEntries, targets, num, tomb } from '../store.js';
 import { icon } from '../icons.js';
+import { mascotEmpty } from '../mascot.js';
 import { actions, refresh, esc, fr, fr0, r0, lineChart, barChart, openSheet, sheetHead, toast, relDay } from '../ui.js';
 import { exById, fmtSet, setScore } from './gym.js';
 import { weightCardBody, tdeeCard, measuresCard } from '../body.js';
@@ -72,7 +73,7 @@ export function progressView() {
         return `<button class="item" data-act="exProgress" data-id="${esc(id)}"><span class="thumb">${icon('trophy')}</span>
           <div class="main"><div class="name">${esc(ex.n)}</div><div class="meta">${fmtSet(ex, r.set)} · ${relDay(r.ts)}</div></div>
           <div class="end tnum">${ex.t === 'w' ? `${fr0(r.score)} kg<small>1RM estimé</small>` : ''}</div></button>`;
-      }).join('')}</div>` : `<div class="empty">Termine ta première séance pour voir tes records.</div>`}
+      }).join('')}</div>` : mascotEmpty('champion', 'Termine ta première séance pour voir tes records.')}
     </div>
   </div>`;
 }

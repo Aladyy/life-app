@@ -8,6 +8,7 @@ import { progressView } from './views/progress.js';
 import { profileView } from './views/profile.js';
 import { budgetView } from './views/budget.js';
 import { initSync, onSync } from './sync.js';
+import { ROUTE_POSE, mascotSrc } from './mascot.js';
 
 const ROUTES = {
   journal: { label: 'Journal', icon: 'food', view: journalView },
@@ -28,7 +29,7 @@ function renderNav(r) {
   document.getElementById('nav').innerHTML = `<div class="brand"><img src="assets/icon.svg" alt="">Life</div>` +
     Object.entries(ROUTES).map(([k, v]) => `<a href="#${k}" class="${k === r ? 'on' : ''}" ${k === r ? 'aria-current="page"' : ''}>
       ${icon(v.icon)}<span>${v.label}</span>${k === 'sport' && state.active && r !== 'sport' ? '<i class="dot"></i>' : ''}</a>`).join('') +
-    `<img class="nav-mascot" src="assets/mascot.png" alt="" width="426" height="560">`;
+    `<img class="nav-mascot" src="${mascotSrc(ROUTE_POSE[r])}" alt="">`;
 }
 
 function render() {

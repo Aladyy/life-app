@@ -3,6 +3,7 @@ import { state, save, uid, num, tomb } from '../store.js';
 import { EXERCISES, PROGRAMS, MUSCLES } from '../data.js';
 import { MEDIA, MEDIA_BASE } from '../exmedia.js';
 import { icon } from '../icons.js';
+import { mascotImg, mascotEmpty } from '../mascot.js';
 import { actions, refresh, esc, fr, fr0, norm, relDay, dur, openSheet, refreshSheet, closeSheet, sheetHead, confirmSheet, toast } from '../ui.js';
 
 // ---------- Logique ----------
@@ -129,7 +130,7 @@ function homeView() {
       <div class="main"><div class="name">${esc(s.name)}</div>
       <div class="meta">${relDay(s.start)} · ${dur(s.end - s.start)} · ${setCount(s)} séries</div></div>
       <div class="end tnum">${volume(s) ? fr0(volume(s)) + '<small>kg soulevés</small>' : ''}</div></button>`).join('')}</div>`
-    : `<div class="mascot-empty"><img src="assets/mascot.png" alt="" width="426" height="560"><p>Tes séances terminées apparaîtront ici.</p></div>`}</div>`;
+    : mascotEmpty('coach', 'Tes séances terminées apparaîtront ici.')}</div>`;
 }
 
 function sessionView() {
@@ -347,7 +348,7 @@ function startRest(sec) {
 }
 function buildRest() {
   const el = document.getElementById('rest');
-  el.innerHTML = `<div class="rest-t">${icon('timer')}<span data-rest-t></span><small>repos</small></div>
+  el.innerHTML = `${mascotImg('pause', 'rest-mascot')}<div class="rest-t">${icon('timer')}<span data-rest-t></span><small>repos</small></div>
     <button data-act="restAdd" data-s="-15">−15</button><button data-act="restAdd" data-s="15">+15</button><button data-act="restSkip">Passer</button><div class="rest-fill"></div>`;
   el.classList.remove('hidden');
   tickRest();

@@ -2,6 +2,7 @@
 import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb } from '../store.js';
 import { MEALS, BASE_FOODS, plural } from '../data.js';
 import { icon } from '../icons.js';
+import { mascotEmpty } from '../mascot.js';
 import { actions, refresh, esc, r0, fr, fr0, norm, openSheet, refreshSheet, closeSheet, sheetHead, toast, confirmSheet } from '../ui.js';
 import { searchOFF, fetchProduct, scanBarcode } from '../off.js';
 import { sync, apiPost } from '../sync.js';
@@ -245,7 +246,7 @@ function resultsHtml() {
   if (!q) {
     reg('Récents', state.foods.recent.slice(0, 15));
     reg('Mes aliments', state.foods.custom);
-    if (!sections.length) sections.push(`<div class="empty small">Cherche un aliment, scanne un code-barres ou fais un ajout rapide.</div>`);
+    if (!sections.length) sections.push(mascotEmpty('gourmand', 'Cherche un aliment, scanne un code-barres ou fais un ajout rapide.', 'small'));
     return sections.join('');
   }
   const words = q.split(/\s+/);

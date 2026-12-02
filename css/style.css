@@ -624,3 +624,6 @@ textarea.input { height: auto; padding: 10px 12px; line-height: 1.4; resize: ver
 /* fenêtre peu haute : la mascotte réduit puis disparaît pour ne pas couvrir le menu */
 @media (min-width: 900px) and (max-height: 700px) { .nav .nav-mascot { width: 120px; bottom: 12px; right: -48px; } }
 @media (min-width: 900px) and (max-height: 520px) { .nav .nav-mascot { display: none; } }
+.mascot-empty.small img { width: 84px; }
+.card.lock .lock-mascot { width: 110px; height: auto; border-radius: 24px; background: var(--mascot-bg); padding: 6px 6px 0; }
+.rest .rest-mascot { width: 46px; height: auto; margin: -6px -2px -10px -6px; flex: none; }

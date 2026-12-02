@@ -1,6 +1,7 @@
 // Onglet Budget : import du relevé, dépenses par catégorie, budgets et écarts, abonnements, assistant IA.
 import { state, save, tomb } from '../store.js';
 import { icon } from '../icons.js';
+import { mascotImg, mascotEmpty } from '../mascot.js';
 import { actions, refresh, refreshSheet, esc, fr0, openSheet, closeSheet, sheetHead, toast, confirmSheet, barChart, norm } from '../ui.js';
 import { sync, apiPost } from '../sync.js';
 import {
@@ -26,7 +27,7 @@ export function budgetView() {
   month ||= latestMonth();
   if (!f.tx.length) return `
     <div class="page-head"><h1>Budget</h1></div>
-    <div class="mascot-empty hello"><img src="assets/mascot.png" alt="" width="426" height="560"></div>
+    ${mascotEmpty('tirelire', '', 'hello')}
     <div class="card hero">
       <div class="eyebrow">Pour commencer</div>
       <h2>Importe ton relevé bancaire</h2>
@@ -112,7 +113,7 @@ const txRow = t => `<button class="item" data-act="finTx" data-id="${esc(t.id)}"
 function lockView() {
   return `<div class="page-head"><h1>Budget</h1></div>
     <div class="card lock">
-      <div class="ico">${icon('bolt')}</div>
+      ${mascotImg('videur', 'lock-mascot')}
       <h2>Code d'accès</h2>
       <p class="muted small">Entre ton code pour voir ton budget.</p>
       <input id="pin-in" class="input tnum pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" data-input="pinTry" aria-label="Code d'accès">
