@@ -1,5 +1,5 @@
 // Journal alimentaire : résumé du jour, repas, eau, ajout d'aliments.
-import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay } from '../store.js';
+import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay, stepsKcal, fromSteps } from '../store.js';
 import { MEALS, BASE_FOODS, plural } from '../data.js';
 import { icon } from '../icons.js';
 import { mascotEmpty } from '../mascot.js';
@@ -50,12 +50,15 @@ function activityCard(t) {
   if (!state.settings.health) return '';
   const hd = healthDay(cur);
   const at = hd?.at ? new Date(hd.at * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const sk = hd && fromSteps() ? stepsKcal(cur) : null;
+  const kcalShown = sk ? sk.total : hd?.kcal || 0;
+  const how = sk ? `Calculé depuis tes pas (≈ ${fr(sk.km)} km)${sk.extra ? ` + ${fr0(sk.extra)} kcal de séances` : ''}.` : 'Énergie active envoyée par Santé.';
   return `<div class="card activity">
     <div class="ico">${icon('steps')}</div>
     <div class="info">
       <div class="t"><b>Activité</b><span class="muted small">${hd ? `Apple Santé${at ? ' · ' + at : ''}` : 'Pas encore de données'}</span></div>
-      ${hd ? `<div class="act-kpis"><span><b class="tnum">${fr0(hd.steps || 0)}</b> pas</span><span>${icon('flame')}<b class="tnum">${fr0(hd.kcal || 0)}</b> kcal actives</span></div>
-        <p class="muted small">${t.active !== null ? `Ajoutées à ton objectif : <b>+${fr0(t.bonus)} kcal</b> à manger aujourd'hui (arc orange).` : 'Bonus activité désactivé dans Profil : ton objectif ne bouge pas.'}</p>`
+      ${hd ? `<div class="act-kpis"><span><b class="tnum">${fr0(hd.steps || 0)}</b> pas</span><span>${icon('flame')}<b class="tnum">${fr0(kcalShown)}</b> kcal</span></div>
+        <p class="muted small">${how} ${t.active !== null ? `Ajoutées à ton objectif : <b>+${fr0(t.bonus)} kcal</b> à manger aujourd'hui (arc orange).` : 'Bonus activité désactivé dans Profil : ton objectif ne bouge pas.'}</p>`
       : `<p class="muted small">Ton objectif utilise ton niveau d'activité du profil en attendant l'envoi du Raccourci.</p>`}
     </div></div>`;
 }

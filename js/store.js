@@ -22,7 +22,7 @@ const defaults = () => ({
   routines: [],         // [{ id, name, items: [{ exId, sets, reps, rest }] }]
   sessions: [],         // séances terminées
   active: null,         // séance en cours
-  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1, health: false, healthBonus: true },
+  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1, health: false, healthBonus: true, healthFrom: 'steps' },
   tomb: {},             // { id supprimé: timestamp } — pour la synchro
   u: 0,                 // dernière modification locale
 });
@@ -120,6 +120,22 @@ export const healthDay = k => (state.settings.health && health.days?.[k]) || nul
 // Base sédentaire quand on connaît la vraie dépense active du jour (évite de compter l'activité deux fois)
 export const SEDENTARY = 1.2;
 
+// Kcal de marche calculées depuis les pas (coût net ≈ 0,5 kcal/kg/km, foulée ≈ 41,5 % de la taille),
+// + kcal des séances Santé du jour qui ne font pas de pas (vélo, natation, rameur…).
+const STEPLESS = /walk|marche|hik|randonn|run|course|jog|footing|trail/i;
+export function stepsKcal(k, p = state.profile) {
+  const hd = healthDay(k);
+  if (!hd || !Number.isFinite(+hd.steps)) return null;
+  const km = +hd.steps * (+p.height || 175) * 0.00415 / 1000;
+  const walk = km * (+p.weight || 70) * 0.5;
+  const [y, m, d] = k.split('-').map(Number);
+  const t0 = new Date(y, m - 1, d).getTime(), t1 = t0 + 864e5;
+  const extra = (health.workouts || []).filter(w => w.start >= t0 && w.start < t1 && !STEPLESS.test(w.type || '') && +w.kcal > 0)
+    .reduce((a, w) => a + +w.kcal, 0);
+  return { walk: Math.round(walk), extra: Math.round(extra), km, total: Math.round(walk + extra) };
+}
+export const fromSteps = () => state.settings.healthFrom !== 'kcal';
+
 // k = jour 'YYYY-MM-DD' : si Apple Santé a envoyé la dépense active de ce jour, elle devient un bonus visible.
 //  - mode auto : base = métabolisme × 1,2 (sédentaire) ± objectif, + bonus activité (au lieu du niveau d'activité estimé)
 //  - objectif fixé à la main ou mode « mes grammes » : base = ton plan, + bonus activité (ajouté aux glucides)
@@ -127,7 +143,9 @@ export const SEDENTARY = 1.2;
 export function targets(p = state.profile, k = null) {
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'f' ? -161 : 5);
   const hd = k && state.settings.healthBonus !== false ? healthDay(k) : null;
-  const active = hd && Number.isFinite(+hd.kcal) ? Math.max(0, Math.round(+hd.kcal)) : null;
+  const active = !hd ? null
+    : fromSteps() ? (stepsKcal(k, p)?.total ?? null)
+    : Number.isFinite(+hd.kcal) ? Math.max(0, Math.round(+hd.kcal)) : null;
   const bonus = active ?? 0;
   const tdee = active !== null ? bmr * SEDENTARY + active : bmr * p.activity;
   // 1 kg de masse corporelle ≈ 7 700 kcal -> 1 100 kcal/jour pour 1 kg/semaine
