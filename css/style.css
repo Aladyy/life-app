@@ -349,9 +349,19 @@ button.item:hover, a.item:hover { background: color-mix(in srgb, var(--surface-2
 .item .end { text-align: right; font-weight: 650; white-space: nowrap; }
 .item .end small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; }
 img.thumb, .thumb { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: var(--surface-2); flex: none; display: grid; place-items: center; color: var(--muted); }
-.meal .card-head { margin-bottom: 4px; }
+.meal .card-head { margin-bottom: 4px; gap: 4px; }
+.meal .card-head > div { gap: 0 !important; }
+.meal .card-head .icon-btn { width: 34px; }
 .meal .card-head h2 { font-size: 16px; }
 .meal-kcal { color: var(--muted); font-size: 13px; font-weight: 500; margin-left: 6px; }
+.meal-toggle { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1 1 auto; text-align: left; padding: 4px 0; color: inherit; }
+.meal-toggle h2 { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+.meal-toggle .meal-kcal { overflow: hidden; text-overflow: ellipsis; margin-left: 5px; }
+.meal-toggle svg { width: 16px; height: 16px; flex: none; color: var(--muted); transition: transform .2s ease; }
+.meal.closed .meal-toggle svg { transform: rotate(-90deg); }
+.meal.closed { padding-top: 10px; padding-bottom: 10px; }
+.meal.closed .card-head { margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .meal-toggle svg { transition: none; } }
 .list-label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 650; margin: 14px 4px 2px; }
 
 /* ---------- Sheet ---------- */

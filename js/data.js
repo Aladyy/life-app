@@ -1,10 +1,11 @@
 // Données de référence : repas, exercices, programmes types, aliments de base.
 
+// until = heure à partir de laquelle le repas du jour se replie dans le Journal (null = jamais)
 export const MEALS = [
-  { id: 'breakfast', label: 'Petit-déjeuner' },
-  { id: 'lunch', label: 'Déjeuner' },
-  { id: 'dinner', label: 'Dîner' },
-  { id: 'snack', label: 'Collations' },
+  { id: 'breakfast', label: 'Petit-déjeuner', until: 11 },
+  { id: 'lunch', label: 'Déjeuner', until: 15 },
+  { id: 'dinner', label: 'Dîner', until: 23 },
+  { id: 'snack', label: 'Collations', until: null },
 ];
 
 export const MUSCLES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Jambes', 'Fessiers', 'Mollets', 'Abdos', 'Avant-bras', 'Cardio'];

@@ -9,6 +9,13 @@ import { sync, apiPost } from '../sync.js';
 import { checkInDue, checkInCard } from '../body.js';
 
 let cur = dk();
+// Repas repliés : aujourd'hui, un repas se replie une fois son créneau passé ; un tap sur le titre l'ouvre ou le referme
+const mealOpen = {};   // { 'YYYY-MM-DD:breakfast': true|false } choix manuel, prioritaire
+function isCollapsed(m) {
+  const k = `${cur}:${m.id}`;
+  if (k in mealOpen) return !mealOpen[k];
+  return cur === dk() && m.until != null && new Date().getHours() >= m.until;
+}
 export const setJournalDay = k => { cur = k; };
 
 function dayLabel(k) {
@@ -108,9 +115,20 @@ export function journalView() {
 
 function mealCard(m, list) {
   const s = sumEntries(list);
+  const closed = isCollapsed(m);
+  const title = `<button class="meal-toggle" data-act="toggleMeal" data-m="${m.id}" aria-expanded="${!closed}">
+        <h2>${m.label}${list.length ? `<span class="meal-kcal tnum">${fr0(s.kcal)} kcal</span>` : ''}</h2>${icon('down')}</button>`;
+  if (closed) return `<div class="card meal closed">
+    <div class="card-head">
+      ${title}
+      <div style="display:flex;gap:4px;align-items:center">
+        <span class="muted small">${list.length ? `${list.length} ${plural('aliment', list.length)}` : 'Rien noté'}</span>
+        <button class="add-btn" data-act="addFood" data-m="${m.id}" aria-label="Ajouter à ${m.label}">${icon('plus')}</button>
+      </div>
+    </div></div>`;
   return `<div class="card meal">
     <div class="card-head">
-      <h2>${m.label}${list.length ? `<span class="meal-kcal tnum">${fr0(s.kcal)} kcal</span>` : ''}</h2>
+      ${title}
       <div style="display:flex;gap:4px">
         ${!list.length ? `<button class="icon-btn" data-act="copyMeal" data-m="${m.id}" title="Copier depuis la veille" aria-label="Copier depuis la veille">${icon('copy')}</button>`
           : `<button class="icon-btn" data-act="saveMeal" data-m="${m.id}" title="Enregistrer ce repas" aria-label="Enregistrer ${m.label} comme repas type">${icon('bookmark')}</button>`}
@@ -147,7 +165,8 @@ Object.assign(actions, {
     day(cur).meals[m].push(...prev.map(e => ({ ...structuredClone(e), id: uid() })));
     save(); refresh(); toast(`${prev.length} aliment(s) copié(s)`, 'check');
   },
-  addFood: el => openAddFood(el.dataset.m),
+  addFood: el => { mealOpen[`${cur}:${el.dataset.m}`] = true; openAddFood(el.dataset.m); },
+  toggleMeal: el => { const m = MEALS.find(x => x.id === el.dataset.m); mealOpen[`${cur}:${m.id}`] = isCollapsed(m); refresh(); },
   editEntry: el => {
     const e = state.diary[cur].meals[el.dataset.m].find(x => x.id === el.dataset.id);
     if (!e) return;
