@@ -455,7 +455,7 @@ export function showExercise(exId, back = null) {
   const chips = m ? [...m.prim.map(x => `<span class="tag on">${MUSCLE_FR[x] || x}</span>`), ...m.sec.map(x => `<span class="tag">${MUSCLE_FR[x] || x}</span>`)] : [`<span class="tag on">${esc(ex.m)}</span>`];
   openSheet(() => `${sheetHead(esc(ex.n), [esc(ex.m), m?.eq ? EQUIP_FR[m.eq] || m.eq : ''].filter(Boolean).join(' · '))}
     <div class="stack">
-      ${m ? exAnim(exId) : `<div class="note">Pas d'animation pour cet exercice perso.</div>`}
+      ${m ? exAnim(exId) : `<div class="note">Pas d'animation pour cet exercice.</div>`}
       <div class="tags" style="margin:0">${chips.join('')}</div>
       ${hist.length ? `<div class="stats">
         <div class="stat"><b class="tnum" style="font-size:16px">${best ? fmtSet(ex, best) : '—'}</b><span>meilleure série</span></div>
