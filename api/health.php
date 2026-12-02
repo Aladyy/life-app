@@ -135,6 +135,7 @@ function healthPush(array $cfg): void
     };
 
     $list = [];
+    $detail = [];
     if (isset($in['data']) && is_array($in['data'])) {
         // Health Auto Export : une valeur par jour (ou par heure : on additionne par jour)
         $per = [];
@@ -157,6 +158,11 @@ function healthPush(array $cfg): void
         $d = hDay($in['date'] ?? null) ?? date('Y-m-d');
         $setDay($d, hNum($in['steps'] ?? null), hKcal($in['kcal'] ?? null));
         $list = $in['workouts'] ?? [];
+        $vals = $days[$d] ?? [];
+        $fmt = fn($n) => number_format((float)$n, 0, ',', "\u{202F}");
+        $detail = [];
+        if (isset($in['steps'], $vals['steps'])) $detail[] = $fmt($vals['steps']) . ' pas';
+        if (isset($in['kcal'], $vals['kcal'])) $detail[] = $fmt($vals['kcal']) . ' kcal';
     }
     if (is_array($list)) foreach ($list as $w) {
         if (!is_array($w) || !($x = hWorkout($w))) continue;
@@ -174,5 +180,8 @@ function healthPush(array $cfg): void
 
     $json = json_encode(['days' => (object)$days, 'workouts' => $workouts], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     db()->prepare('UPDATE life_health SET body = ?, updated_at = ? WHERE user_id = ?')->execute([$json, $now, $row['user_id']]);
-    out(200, ['ok' => true, 'received' => $got, 'message' => "Life : {$got['days']} jour(s) et {$got['workouts']} séance(s) reçus"]);
+    $msg = !empty($detail)
+        ? 'Life a reçu : ' . implode(' · ', $detail) . ($got['workouts'] ? " · {$got['workouts']} séance(s)" : '')
+        : "Life : {$got['days']} jour(s) et {$got['workouts']} séance(s) reçus";
+    out(200, ['ok' => true, 'received' => $got, 'message' => $msg]);
 }
