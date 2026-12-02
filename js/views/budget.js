@@ -26,7 +26,8 @@ export function budgetView() {
   if (f.pin && !unlocked) return lockView();
   month ||= latestMonth();
   if (!f.tx.length) return `
-    <div class="page-head"><h1>Budget</h1></div>
+    <div class="page-head"><h1>Budget</h1>
+      <button class="btn sm" data-act="finSettings" aria-label="Code d'accès et réglages du budget">${icon('lock')} Code</button></div>
     ${mascotEmpty('tirelire', '', 'hello')}
     <div class="card hero">
       <div class="eyebrow">Pour commencer</div>
@@ -48,7 +49,7 @@ export function budgetView() {
   <div class="page-head"><h1>Budget</h1>
     <div style="display:flex;gap:6px">
       <button class="btn sm" data-act="finImport">${icon('upload')} Importer</button>
-      <button class="icon-btn" data-act="finSettings" aria-label="Réglages du budget">${icon('user')}</button>
+      <button class="btn sm" data-act="finSettings" aria-label="Code d'accès et réglages du budget">${icon('lock')} Code</button>
     </div></div>
   <div class="day-switch" style="margin-bottom:14px;width:fit-content">
     <button class="icon-btn" data-act="finMonth" data-d="-1" aria-label="Mois précédent">${icon('left')}</button>
@@ -279,7 +280,8 @@ Object.assign(actions, {
           <p class="muted small" style="margin:6px 0 10px">${f.pin ? 'Un code protège l’onglet Budget.' : 'Ajoute un code de 4 à 8 chiffres pour ouvrir l’onglet Budget.'} C'est un écran de confidentialité sur tes appareils : tes données restent protégées par ton compte et ton serveur.</p>
           <div style="display:flex;gap:8px"><input id="pin-new" class="input tnum" type="password" inputmode="numeric" maxlength="8" placeholder="${f.pin ? 'Nouveau code' : 'Code'}" autocomplete="new-password">
           <button class="btn primary" data-act="pinSet">${f.pin ? 'Changer' : 'Activer'}</button></div>
-          ${f.pin ? `<button class="btn sm ghost danger" style="margin-top:8px" data-act="pinOff">Retirer le code</button>` : ''}
+          ${f.pin ? `<div class="row-actions" style="margin-top:10px"><button class="btn sm" data-act="finLock">${icon('lock')} Verrouiller maintenant</button>
+          <button class="btn sm ghost danger" data-act="pinOff">Retirer le code</button></div>` : ''}
         </div>
         <div class="card" style="box-shadow:none">
           <h3>Règles de catégorie</h3>
@@ -295,6 +297,7 @@ Object.assign(actions, {
     if (!/^\d{4,8}$/.test(v)) return toast('Le code doit faire 4 à 8 chiffres');
     F().pin = await sha('life:' + v); unlocked = true; save(); closeSheet(); toast('Code activé', 'check');
   },
+  finLock: () => { unlocked = false; closeSheet(); refresh(); },
   pinOff: () => { F().pin = null; save(); closeSheet(); toast('Code retiré'); },
   ruleDel: el => { const f = F(); tomb(el.dataset.id); f.rules = f.rules.filter(r => r.id !== el.dataset.id); save(); actions.finSettings(); },
   finWipe: async () => {
