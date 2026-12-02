@@ -291,6 +291,10 @@ i.gym { background: var(--text); border-radius: 2px; }
 .ring circle { fill: none; stroke-width: 14; stroke-linecap: round; }
 .ring .track { stroke: var(--surface-2); }
 .ring .val { stroke: var(--accent); transition: stroke-dasharray .4s ease; }
+.ring .bonus { stroke: color-mix(in srgb, var(--fat) 80%, var(--surface)); }
+.kpi.bonus span { display: inline-flex; align-items: center; gap: 4px; color: var(--fat); font-weight: 700; }
+.kpi.bonus span svg { width: 14px; height: 14px; }
+.kpi.bonus b { color: var(--fat); }
 .ring.over .val { stroke: var(--warn); }
 .ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 .ring .center b { font: 900 30px/1.1 var(--font-display); letter-spacing: -0.03em; }

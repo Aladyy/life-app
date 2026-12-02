@@ -254,7 +254,12 @@ function healthCard() {
   const last = health.updated ? new Date(health.updated * 1000).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
   return `<div class="card">${head}
     <p style="margin-bottom:4px">${last ? `Dernier envoi reçu : <b>${last}</b>` : '<b>En attente du premier envoi du Raccourci</b>'}</p>
-    <p class="muted small" style="margin-bottom:12px">Les jours avec des données Santé, ton objectif = métabolisme × 1,2 (sédentaire) + tes kcal actives du jour, au lieu du niveau d'activité choisi plus haut.</p>
+    <button class="toggle ${state.settings.healthBonus !== false ? 'on' : ''}" data-act="healthBonus" style="margin:6px 0 8px"><i></i>Ajouter mes kcal actives à mon objectif</button>
+    <p class="muted small" style="margin-bottom:12px">${state.settings.healthBonus === false
+      ? "Désactivé : tes pas s'affichent mais ton objectif ne bouge pas (utile si ton plan diet compte déjà ton activité)."
+      : state.profile.macroMode === 'grams' || state.profile.kcalOverride
+        ? "Ton plan reste la base ; les kcal actives du jour s'ajoutent par-dessus (en glucides). Coupe-le si ton plan compte déjà ton activité."
+        : "Les jours avec des données Santé : objectif = métabolisme × 1,2 (sédentaire) ± ton objectif de poids, + tes kcal actives, au lieu du niveau d'activité choisi plus haut."}</p>
     <div class="row-actions">
       <button class="btn" data-act="healthGuide">${icon('list')} Guide du Raccourci</button>
       <button class="btn" data-act="healthRefresh">${icon('rotate')} Actualiser</button>
@@ -298,6 +303,7 @@ Object.assign(actions, {
     } catch { toast('Impossible de créer la clé, réessaie.'); }
   },
   healthGuide: () => guideSheet(savedKey()),
+  healthBonus: () => { state.settings.healthBonus = state.settings.healthBonus === false; save(); refresh(); },
   healthCopy: async el => {
     const v = document.getElementById(el.dataset.id)?.value || '';
     try { await navigator.clipboard.writeText(v); toast('Copié', 'check'); }

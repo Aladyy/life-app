@@ -21,11 +21,15 @@ function dayLabel(k) {
 
 const defaultMeal = () => { const h = new Date().getHours(); return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 18 ? 'snack' : 'dinner'; };
 
-function ring(val, goal) {
+// Anneau : jaune = mangé ; arc orange en fin d'anneau = kcal gagnées grâce à l'activité (Apple Santé)
+function ring(val, goal, bonus = 0) {
   const R = 58, C = 2 * Math.PI * R, pct = goal ? Math.min(val / goal, 1) : 0;
   const left = goal - val;
+  const b = goal && bonus > 0 ? Math.min(bonus / goal, 1) : 0;
+  const gap = b ? 4 : 0;   // petit espace entre le reste et la zone « activité »
+  const bonusArc = b ? `<circle class="bonus" cx="70" cy="70" r="${R}" stroke-dasharray="${Math.max(0, b * C - gap).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-(1 - b) * C - gap / 2).toFixed(1)}"/>` : '';
   return `<div class="ring ${left < 0 ? 'over' : ''}">
-    <svg viewBox="0 0 140 140"><circle class="track" cx="70" cy="70" r="${R}"/><circle class="val" cx="70" cy="70" r="${R}" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}"/></svg>
+    <svg viewBox="0 0 140 140"><circle class="track" cx="70" cy="70" r="${R}"/>${bonusArc}<circle class="val" cx="70" cy="70" r="${R}" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}"/></svg>
     <div class="center"><b class="tnum">${fr0(Math.abs(left))}</b><span>${left < 0 ? 'kcal en trop' : 'kcal restantes'}</span></div></div>`;
 }
 
@@ -44,7 +48,7 @@ function activityCard(t) {
     <div class="info">
       <div class="t"><b>Activité</b><span class="muted small">${hd ? `Apple Santé${at ? ' · ' + at : ''}` : 'Pas encore de données'}</span></div>
       ${hd ? `<div class="act-kpis"><span><b class="tnum">${fr0(hd.steps || 0)}</b> pas</span><span>${icon('flame')}<b class="tnum">${fr0(hd.kcal || 0)}</b> kcal actives</span></div>
-        <p class="muted small">${t.active !== null && !state.profile.kcalOverride ? 'Déjà comptées dans ton objectif du jour.' : 'Ton objectif est fixé à la main dans Profil.'}</p>`
+        <p class="muted small">${t.active !== null ? `Ajoutées à ton objectif : <b>+${fr0(t.bonus)} kcal</b> à manger aujourd'hui (arc orange).` : 'Bonus activité désactivé dans Profil : ton objectif ne bouge pas.'}</p>`
       : `<p class="muted small">Ton objectif utilise ton niveau d'activité du profil en attendant l'envoi du Raccourci.</p>`}
     </div></div>`;
 }
@@ -71,9 +75,10 @@ export function journalView() {
       ${cur === dk() && state.settings.onboarded && checkInDue() ? checkInCard() : ''}
       <div class="card">
         <div class="summary">
-          ${ring(tot.kcal, t.kcal)}
+          ${ring(tot.kcal, t.kcal, t.bonus)}
           <div class="kpis">
-            <div class="kpi"><span>Objectif</span><b class="tnum">${fr0(t.kcal)}</b></div>
+            <div class="kpi"><span>Objectif</span><b class="tnum">${fr0(t.goal)}</b></div>
+            ${t.active !== null ? `<div class="kpi bonus"><span>${icon('flame')}Activité</span><b class="tnum">+${fr0(t.bonus)}</b></div>` : ''}
             <div class="kpi"><span>Mangé</span><b class="tnum">${fr0(tot.kcal)}</b></div>
             <div class="kpi"><span>Reste</span><b class="tnum">${fr0(t.kcal - tot.kcal)}</b></div>
           </div>

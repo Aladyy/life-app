@@ -22,7 +22,7 @@ const defaults = () => ({
   routines: [],         // [{ id, name, items: [{ exId, sets, reps, rest }] }]
   sessions: [],         // séances terminées
   active: null,         // séance en cours
-  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1, health: false },
+  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1, health: false, healthBonus: true },
   tomb: {},             // { id supprimé: timestamp } — pour la synchro
   u: 0,                 // dernière modification locale
 });
@@ -120,30 +120,38 @@ export const healthDay = k => (state.settings.health && health.days?.[k]) || nul
 // Base sédentaire quand on connaît la vraie dépense active du jour (évite de compter l'activité deux fois)
 export const SEDENTARY = 1.2;
 
+// k = jour 'YYYY-MM-DD' : si Apple Santé a envoyé la dépense active de ce jour, elle devient un bonus visible.
+//  - mode auto : base = métabolisme × 1,2 (sédentaire) ± objectif, + bonus activité (au lieu du niveau d'activité estimé)
+//  - objectif fixé à la main ou mode « mes grammes » : base = ton plan, + bonus activité (ajouté aux glucides)
+// Retour : kcal = total du jour (base + bonus), goal = base, bonus = kcal actives ajoutées.
 export function targets(p = state.profile, k = null) {
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'f' ? -161 : 5);
-  const hd = k ? healthDay(k) : null;
-  const active = hd && Number.isFinite(+hd.kcal) ? Math.max(0, +hd.kcal) : null;
+  const hd = k && state.settings.healthBonus !== false ? healthDay(k) : null;
+  const active = hd && Number.isFinite(+hd.kcal) ? Math.max(0, Math.round(+hd.kcal)) : null;
+  const bonus = active ?? 0;
   const tdee = active !== null ? bmr * SEDENTARY + active : bmr * p.activity;
   // 1 kg de masse corporelle ≈ 7 700 kcal -> 1 100 kcal/jour pour 1 kg/semaine
   const rate = +p.rate || (p.goal === 'gain' ? 0.25 : 0.5);
   const adj = p.goal === 'lose' ? -rate * 1100 : p.goal === 'gain' ? rate * 1100 : 0;
-  const base = { bmr: Math.round(bmr), tdee: Math.round(tdee), active };
+  const autoBase = bmr * (active !== null ? SEDENTARY : p.activity) + adj;
+  const base = { bmr: Math.round(bmr), tdee: Math.round(tdee), active, bonus };
 
-  // Mode « mes grammes » : les macros d'un plan diet, saisies telles quelles
+  // Mode « mes grammes » : les macros d'un plan diet, saisies telles quelles (le bonus activité va aux glucides)
   if (p.macroMode === 'grams') {
     const g = p.macroG || {};
     const P = Math.round(+g.p || 0), C = Math.round(+g.c || 0), F = Math.round(+g.f || 0);
     const fromMacros = P * 4 + C * 4 + F * 9;
-    return { ...base, kcal: Math.round(p.kcalOverride || fromMacros || tdee + adj), p: P, c: C, f: F, fromMacros };
+    const goal = Math.round(p.kcalOverride || fromMacros || autoBase);
+    return { ...base, goal, kcal: goal + bonus, p: P, c: C + Math.round(bonus / 4), f: F, fromMacros };
   }
 
   // Mode automatique : protéines et lipides en g/kg, les glucides prennent le reste des calories
-  const kcal = Math.round(p.kcalOverride || tdee + adj);
+  const goal = Math.round(p.kcalOverride || autoBase);
+  const kcal = goal + bonus;
   const P = Math.round((p.protKg ?? 2) * p.weight);
   const F = Math.round((p.fatKg ?? 0.8) * p.weight);
   const C = Math.max(0, Math.round((kcal - P * 4 - F * 9) / 4));
-  return { ...base, kcal, p: P, c: C, f: F, fromMacros: P * 4 + C * 4 + F * 9 };
+  return { ...base, goal, kcal, p: P, c: C, f: F, fromMacros: P * 4 + C * 4 + F * 9 };
 }
 
 export function entryNut(e) {
