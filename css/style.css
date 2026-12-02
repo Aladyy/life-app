@@ -170,9 +170,17 @@ main {
   .nav a.on, .nav a.on:hover { background: var(--text); color: var(--bg); border-color: var(--line); }
   .nav a.on svg { background: none; color: var(--accent); }
   .nav a .dot { position: static; margin: 0 0 0 auto; }
-  .nav .nav-mascot { display: block; margin: auto 4px 0; width: auto; height: auto; max-height: 34dvh; object-fit: contain; object-position: bottom; padding: 14px 10px 0; background: #fffaeb; border: var(--stroke) solid #0a0a0a; border-radius: 22px; box-shadow: 0 3px 0 #0a0a0a; pointer-events: none; user-select: none; }
+  .nav .nav-mascot {
+    display: block; position: absolute; z-index: 31; right: -66px; bottom: 22px; width: 168px; height: auto;
+    /* contour blanc + noir façon sticker : la mascotte reste lisible sur le jaune comme sur le fond */
+    filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff)
+            drop-shadow(2px 0 0 #0a0a0a) drop-shadow(-2px 0 0 #0a0a0a) drop-shadow(0 2px 0 #0a0a0a) drop-shadow(0 -2px 0 #0a0a0a)
+            drop-shadow(4px 6px 0 rgba(10, 10, 10, .18));
+    transform-origin: 50% 100%; animation: mascot-float 5s ease-in-out infinite;
+    pointer-events: none; user-select: none;
+  }
   .nav .brand img { border-radius: 11px; }
-  main { padding: 32px 40px 48px; }
+  main { padding: 32px 40px 48px 84px; }
 }
 
 /* ---------- Cards ---------- */
@@ -381,7 +389,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 14px; font-we
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   display: flex; align-items: center; gap: 12px; border-bottom: var(--stroke) solid var(--line);
 }
-@media (min-width: 900px) { .session-head { margin: -32px -40px 18px; padding: 18px 40px; } }
+@media (min-width: 900px) { .session-head { margin: -32px -40px 18px -84px; padding: 18px 40px 18px 84px; } }
 .session-head .title { flex: 1; min-width: 0; }
 .session-head input { background: none; border: 0; outline: none; font-size: 19px; font-weight: 720; width: 100%; padding: 0; }
 .session-head .clock { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
@@ -611,3 +619,5 @@ textarea.input { height: auto; padding: 10px 12px; line-height: 1.4; resize: ver
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .btn:focus-visible, .chip:focus-visible { outline-color: var(--line); box-shadow: 0 0 0 4px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .btn, .add-btn { transition: none; } }
+@keyframes mascot-float { 0%, 100% { transform: translateY(0) rotate(-7deg); } 50% { transform: translateY(-10px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .nav .nav-mascot { animation: none; transform: rotate(-6deg); } }
