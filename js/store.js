@@ -22,7 +22,7 @@ const defaults = () => ({
   routines: [],         // [{ id, name, items: [{ exId, sets, reps, rest }] }]
   sessions: [],         // séances terminées
   active: null,         // séance en cours
-  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1 },
+  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1, health: false },
   tomb: {},             // { id supprimé: timestamp } — pour la synchro
   u: 0,                 // dernière modification locale
 });
@@ -108,13 +108,27 @@ export function day(k) {
 }
 
 // ---------- Nutrition ----------
-export function targets(p = state.profile) {
+// ---------- Apple Santé (pas + dépense active, reçus via le Raccourci iPhone) ----------
+// Copie locale de ce que le serveur a reçu ; chaque appareil la récupère lui-même à la synchro.
+const HEALTH_KEY = 'life.health';
+export const health = (() => { try { return JSON.parse(localStorage.getItem(HEALTH_KEY)) || { days: {}, workouts: [], updated: 0 }; } catch { return { days: {}, workouts: [], updated: 0 }; } })();
+export function setHealth(h) {
+  health.days = h.days || {}; health.workouts = h.workouts || []; health.updated = h.updated || 0;
+  try { localStorage.setItem(HEALTH_KEY, JSON.stringify(health)); } catch {}
+}
+export const healthDay = k => (state.settings.health && health.days?.[k]) || null;
+// Base sédentaire quand on connaît la vraie dépense active du jour (évite de compter l'activité deux fois)
+export const SEDENTARY = 1.2;
+
+export function targets(p = state.profile, k = null) {
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'f' ? -161 : 5);
-  const tdee = bmr * p.activity;
+  const hd = k ? healthDay(k) : null;
+  const active = hd && Number.isFinite(+hd.kcal) ? Math.max(0, +hd.kcal) : null;
+  const tdee = active !== null ? bmr * SEDENTARY + active : bmr * p.activity;
   // 1 kg de masse corporelle ≈ 7 700 kcal -> 1 100 kcal/jour pour 1 kg/semaine
   const rate = +p.rate || (p.goal === 'gain' ? 0.25 : 0.5);
   const adj = p.goal === 'lose' ? -rate * 1100 : p.goal === 'gain' ? rate * 1100 : 0;
-  const base = { bmr: Math.round(bmr), tdee: Math.round(tdee) };
+  const base = { bmr: Math.round(bmr), tdee: Math.round(tdee), active };
 
   // Mode « mes grammes » : les macros d'un plan diet, saisies telles quelles
   if (p.macroMode === 'grams') {

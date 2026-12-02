@@ -14,7 +14,8 @@ Puis ouvrir http://localhost:5173.
 
 - **Journal** : objectif calculé avec Mifflin-St Jeor × niveau d'activité, anneau des calories, barres des macros, 4 repas, eau, copie d'un repas depuis la veille.
 - **Ajouter un aliment** : recherche Open Food Facts, plus 50 aliments de base et tes aliments perso. Scan de code-barres (caméra), ajout rapide en kcal ou en macros, création d'aliments.
-- **Sport** : programmes types (Full body, PPL, Haut/Bas), routines modifiables, séance guidée avec poids pré-remplis depuis la dernière fois, minuteur de repos (son + vibration), détection des records, historique.
+- **Sport** : 248 exercices (240 animés, free-exercise-db), 9 programmes types (Full body, PPL, Haut/Bas, 5×5, split, maison, haltères, machines, fessiers), routines modifiables, séance guidée avec poids pré-remplis depuis la dernière fois, minuteur de repos (son + vibration), détection des records, historique.
+- **Apple Santé** (avec un compte) : un Raccourci iPhone envoie les pas et la dépense active du jour à `api/index.php?a=health` (clé « X-Health-Key » créée dans Profil). Ces jours-là, l'objectif = métabolisme × 1,2 + kcal actives. Les séances de cardio envoyées par Health Auto Export (REST API, JSON) arrivent dans l'historique Sport.
 - **Progrès** : courbe du poids, calories sur 14 jours par rapport à l'objectif, séances par semaine, records et 1RM estimé par exercice.
 - **Profil** : objectifs, répartition des macros, thème, export/import JSON.
 

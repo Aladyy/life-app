@@ -313,6 +313,15 @@ i.gym { background: var(--text); border-radius: 2px; }
 .water { display: flex; align-items: center; gap: 14px; }
 .water .ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: color-mix(in srgb, var(--water) 16%, transparent); color: var(--water); border: var(--stroke) solid var(--line); }
 .water .info { flex: 1; min-width: 0; }
+.card.activity { display: flex; align-items: flex-start; gap: 12px; }
+.activity .ico { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); border: var(--stroke) solid var(--line); }
+.activity .ico svg { width: 22px; height: 22px; }
+.activity .info { flex: 1; min-width: 0; }
+.activity .info .t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; margin-bottom: 4px; }
+.activity .act-kpis { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; margin-bottom: 2px; }
+.activity .act-kpis span { display: inline-flex; align-items: center; gap: 4px; }
+.activity .act-kpis b { font-size: 18px; font-weight: 800; }
+.activity .act-kpis svg { width: 16px; height: 16px; color: var(--fat); }
 .water .bar > i { background: var(--water); }
 .water .info .t { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
 
@@ -638,3 +647,10 @@ textarea.input { height: auto; padding: 10px 12px; line-height: 1.4; resize: ver
 .mascot-empty.small img { width: 84px; }
 .card.lock .lock-mascot { width: 110px; height: auto; border-radius: 24px; background: var(--mascot-bg); padding: 6px 6px 0; }
 .rest .rest-mascot { width: 46px; height: auto; margin: -6px -2px -10px -6px; flex: none; }
+
+/* ---------- Guide Raccourci (Apple Santé) ---------- */
+.copy-row { display: flex; gap: 8px; }
+.copy-row .input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.guide .steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }
+.guide .steps ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.guide code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; }

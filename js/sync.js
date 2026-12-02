@@ -1,5 +1,7 @@
 // Synchronisation avec le serveur PHP (api/index.php) : compte, envoi/réception, fusion.
-import { state, saveHooks, replaceState } from './store.js';
+import { state, saveHooks, replaceState, setHealth, health } from './store.js';
+import { importWorkouts } from './health.js';
+import { EXERCISES } from './data.js';
 
 const API = new URL('api/index.php', location.href).href;
 const TOKEN_KEY = 'life.token';
@@ -50,6 +52,22 @@ async function call(action, body = null, timeout = 15000) {
 export async function apiPost(action, body, timeout = 15000) {
   const { data } = await call(action, body, timeout);
   return data;
+}
+
+export async function apiGet(action, timeout = 15000) {
+  const { data } = await call(action, null, timeout);
+  return data;
+}
+
+// ---------- Apple Santé : pas, dépense active et séances reçus par le serveur ----------
+const exName = id => EXERCISES.find(e => e.id === id)?.n || id;
+export async function pullHealth() {
+  if (!sync.available || !token() || !state.settings.health) return false;
+  const h = await apiGet('health_pull');
+  if (!h.connected) return false;
+  setHealth({ days: h.days, workouts: h.workouts, updated: h.updated });
+  importWorkouts(h.workouts, exName);
+  return true;
 }
 
 // ---------- Fusion de deux états (ce téléphone + le serveur) ----------
@@ -158,6 +176,11 @@ export async function syncNow() {
     }
     meta.last = Date.now();
     sync.status = 'idle';
+    if (state.settings.health) {
+      const before = `${state.sessions.length}:${health.updated}`;
+      try { await pullHealth(); } catch {}
+      if (before !== `${state.sessions.length}:${health.updated}`) remoteChanged = true;
+    }
   } catch (e) {
     if (e.status === 401) { localStorage.removeItem(TOKEN_KEY); sync.error = 'Session expirée, reconnecte-toi.'; sync.status = 'off'; }
     else { sync.status = navigator.onLine ? 'error' : 'offline'; sync.error = navigator.onLine ? 'Serveur injoignable, nouvel essai bientôt.' : ''; }

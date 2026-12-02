@@ -72,6 +72,7 @@ export function volume(s) {
   return v;
 }
 const setCount = s => s.items.reduce((n, it) => n + it.sets.length, 0);
+const cardioKm = s => s.items.reduce((n, it) => n + (exById(it.exId).t === 'cardio' ? it.sets.reduce((k, x) => k + (+x.w || 0), 0) : 0), 0);
 const lastDone = rid => sorted().find(s => s.routineId === rid)?.start || 0;
 function nextRoutine() {
   if (!state.routines.length) return null;
@@ -126,10 +127,10 @@ function homeView() {
 
   <div class="section-title"><h2>Historique</h2></div>
   <div class="card">${hist.length ? `<div class="list">${hist.map(s => `<button class="item" data-act="showSession" data-id="${s.id}">
-      <span class="thumb">${icon('dumbbell')}</span>
+      <span class="thumb">${icon(s.src === 'sante' ? 'steps' : 'dumbbell')}</span>
       <div class="main"><div class="name">${esc(s.name)}</div>
-      <div class="meta">${relDay(s.start)} · ${dur(s.end - s.start)} · ${setCount(s)} séries</div></div>
-      <div class="end tnum">${volume(s) ? fr0(volume(s)) + '<small>kg soulevés</small>' : ''}</div></button>`).join('')}</div>`
+      <div class="meta">${relDay(s.start)} · ${dur(s.end - s.start)} · ${s.src === 'sante' ? (cardioKm(s) ? fr(cardioKm(s)) + ' km · ' : '') + 'Apple Santé' : setCount(s) + ' séries'}</div></div>
+      <div class="end tnum">${volume(s) ? fr0(volume(s)) + '<small>kg soulevés</small>' : s.kcal ? fr0(s.kcal) + '<small>kcal</small>' : ''}</div></button>`).join('')}</div>`
     : mascotEmpty('coach', 'Tes séances terminées apparaîtront ici.')}</div>`;
 }
 
@@ -384,8 +385,10 @@ function showSession(s, justDone = false) {
   openSheet(() => `${sheetHead(justDone ? 'Bien joué ! 💪' : esc(s.name), `${new Date(s.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`)}
     <div class="stats" style="margin-bottom:14px">
       <div class="stat"><b class="tnum">${dur(s.end - s.start)}</b><span>durée</span></div>
+      ${s.src === 'sante' ? `<div class="stat"><b class="tnum">${cardioKm(s) ? fr(cardioKm(s)) : '–'}</b><span>km</span></div>
+      <div class="stat"><b class="tnum">${s.kcal ? fr0(s.kcal) : '–'}</b><span>kcal actives</span></div>` : `
       <div class="stat"><b class="tnum">${fr0(volume(s))}</b><span>kg soulevés</span></div>
-      <div class="stat"><b class="tnum">${prs}</b><span>record${prs > 1 ? 's' : ''}</span></div>
+      <div class="stat"><b class="tnum">${prs}</b><span>record${prs > 1 ? 's' : ''}</span></div>`}
     </div>
     <div class="list">${s.items.map(it => {
       const ex = exById(it.exId);
@@ -395,7 +398,7 @@ function showSession(s, justDone = false) {
     <div class="sheet-actions">
       ${justDone ? `<button class="btn primary" data-act="closeSheet">Fermer</button>` : `
       <button class="btn danger" data-act="delSession" data-id="${s.id}">${icon('trash')} Supprimer</button>
-      <button class="btn primary" data-act="redoSession" data-id="${s.id}">${icon('rotate')} Refaire</button>`}
+      ${s.src === 'sante' ? '' : `<button class="btn primary" data-act="redoSession" data-id="${s.id}">${icon('rotate')} Refaire</button>`}`}
     </div>`);
 }
 Object.assign(actions, {

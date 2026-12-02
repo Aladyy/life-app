@@ -1,8 +1,9 @@
 // Profil : objectifs nutrition, réglages, sauvegarde des données.
 import { state, save, targets, replaceState, resetAll, dk, num } from '../store.js';
 import { icon } from '../icons.js';
-import { actions, refresh, esc, fr, fr0, confirmSheet, toast } from '../ui.js';
-import { sync, auth, logout, deleteAccount, syncNow } from '../sync.js';
+import { actions, refresh, esc, fr, fr0, confirmSheet, toast, openSheet, closeSheet, sheetHead } from '../ui.js';
+import { sync, auth, logout, deleteAccount, syncNow, apiPost, pullHealth } from '../sync.js';
+import { health } from '../store.js';
 import { rateOf, DAYS, fr2 } from '../body.js';
 
 const ACTIVITY = [
@@ -108,6 +109,7 @@ export function profileView() {
       </div>
 
       ${accountCard()}
+      ${healthCard()}
 
       <div class="card">
         <div class="card-head"><h2>Données</h2></div>
@@ -234,5 +236,82 @@ Object.assign(actions, {
   resetData: async () => {
     if (!await confirmSheet({ title: 'Tout effacer ?', text: 'Journal, séances, routines et profil seront supprimés de cet appareil. Pense à exporter avant.', ok: 'Tout effacer', danger: true })) return;
     resetAll(); location.hash = ''; location.reload();
+  },
+});
+
+// ---------- Apple Santé (Raccourci iPhone) ----------
+const HEALTH_URL = new URL('api/index.php?a=health', location.href).href;
+const KEY_LS = 'life.healthKey';
+const savedKey = () => { try { return localStorage.getItem(KEY_LS) || ''; } catch { return ''; } };
+
+function healthCard() {
+  if (!sync.available) return '';
+  const head = `<div class="card-head"><h2>Apple Santé</h2></div>`;
+  if (!sync.loggedIn) return `<div class="card">${head}<p class="muted small">Connecte-toi à ton compte (ci-dessus) pour recevoir tes pas, ta dépense active et tes séances de cardio depuis l'iPhone.</p></div>`;
+  if (!state.settings.health) return `<div class="card">${head}
+    <p class="muted small" style="margin-bottom:12px">Un Raccourci iPhone envoie chaque jour tes <b>pas</b> et ta <b>dépense active</b> : ton objectif calorique s'ajuste à ce que tu as vraiment bougé. Tes séances de cardio peuvent aussi arriver dans Sport.</p>
+    <button class="btn primary" data-act="healthConnect">${icon('steps')} Connecter Apple Santé</button></div>`;
+  const last = health.updated ? new Date(health.updated * 1000).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+  return `<div class="card">${head}
+    <p style="margin-bottom:4px">${last ? `Dernier envoi reçu : <b>${last}</b>` : '<b>En attente du premier envoi du Raccourci</b>'}</p>
+    <p class="muted small" style="margin-bottom:12px">Les jours avec des données Santé, ton objectif = métabolisme × 1,2 (sédentaire) + tes kcal actives du jour, au lieu du niveau d'activité choisi plus haut.</p>
+    <div class="row-actions">
+      <button class="btn" data-act="healthGuide">${icon('list')} Guide du Raccourci</button>
+      <button class="btn" data-act="healthRefresh">${icon('rotate')} Actualiser</button>
+      <button class="btn ghost danger" data-act="healthRevoke">Déconnecter</button>
+    </div></div>`;
+}
+
+const copyRow = (label, value, id) => `<label class="field full"><span>${label}</span>
+  <div class="copy-row"><input class="input" id="${id}" value="${esc(value)}" readonly><button class="btn sm" data-act="healthCopy" data-id="${id}">${icon('copy')} Copier</button></div></label>`;
+
+function guideSheet(key) {
+  openSheet(() => `${sheetHead('Raccourci Apple Santé', 'À faire une fois sur ton iPhone')}
+    <div class="stack guide">
+      ${key ? `<div class="form-grid">${copyRow('Adresse', HEALTH_URL, 'hk-url')}${copyRow('Clé (garde-la pour toi)', key, 'hk-key')}</div>`
+        : `<p class="note small">La clé ne s'affiche que sur l'appareil qui l'a créée. Sinon, crée une nouvelle clé (l'ancienne ne marchera plus) : <button class="link-btn" data-act="healthConnect">Nouvelle clé</button></p>`}
+      <ol class="steps">
+        <li>Ouvre <b>Raccourcis</b> → <b>+</b> (nouveau raccourci), nomme-le « Life Santé ».</li>
+        <li>Ajoute <b>Rechercher des échantillons de santé</b> : Type <b>Nombre de pas</b>, Date de début <b>est aujourd'hui</b>.</li>
+        <li>Ajoute <b>Calculer des statistiques</b> : <b>Somme</b> de <i>Échantillons de santé</i>. Renomme le résultat « Pas » (touche la variable → Renommer).</li>
+        <li>Refais les étapes 2 et 3 avec le type <b>Énergie active</b>, et nomme le résultat « Kcal ».</li>
+        <li>Ajoute <b>Formater la date</b> : <i>Date actuelle</i>, format <b>Personnalisé</b> <code>yyyy-MM-dd</code>.</li>
+        <li>Ajoute <b>Obtenir le contenu de l'URL</b> avec l'<b>adresse</b> ci-dessus, puis touche <b>Afficher plus</b> :
+          <ul><li>Méthode : <b>POST</b></li>
+          <li>En-têtes : <code>X-Health-Key</code> = ta <b>clé</b></li>
+          <li>Corps de la requête : <b>JSON</b>, avec <code>date</code> (Texte → <i>Date formatée</i>), <code>steps</code> (Nombre → <i>Pas</i>) et <code>kcal</code> (Nombre → <i>Kcal</i>)</li></ul></li>
+        <li>Lance-le une fois avec ▶︎ : autorise l'accès à Santé. Il doit répondre « Life : 1 jour(s)… reçus ».</li>
+        <li>Onglet <b>Automatisation</b> → <b>+</b> → <b>Heure de la journée</b> (par ex. 13 h, 19 h et 23 h), <b>Exécuter immédiatement</b>, action <b>Exécuter le raccourci</b> « Life Santé ».</li>
+      </ol>
+      <div class="note small"><b>Séances de cardio dans Sport :</b> Raccourcis ne donne pas le détail des séances (type, distance). L'app <b>Health Auto Export</b> sait les envoyer : Automatisations → <b>REST API</b>, même adresse, en-tête <code>X-Health-Key</code>, format <b>JSON</b>, données <i>Workouts</i> (+ <i>Step Count</i> et <i>Active Energy</i> si tu veux remplacer le Raccourci), agrégation <b>par jour</b>. Course, vélo, marche, natation, rameur… apparaissent alors dans ton historique Sport ; la muscu reste à noter dans Life.</div>
+    </div>`);
+}
+
+Object.assign(actions, {
+  healthConnect: async () => {
+    if (state.settings.health && !await confirmSheet({ title: 'Créer une nouvelle clé ?', text: "L'ancienne clé ne marchera plus : il faudra la remplacer dans le Raccourci.", ok: 'Nouvelle clé' })) return;
+    try {
+      const { key } = await apiPost('health_key', {});
+      try { localStorage.setItem(KEY_LS, key); } catch {}
+      state.settings.health = true; save(); refresh();
+      guideSheet(key);
+    } catch { toast('Impossible de créer la clé, réessaie.'); }
+  },
+  healthGuide: () => guideSheet(savedKey()),
+  healthCopy: async el => {
+    const v = document.getElementById(el.dataset.id)?.value || '';
+    try { await navigator.clipboard.writeText(v); toast('Copié', 'check'); }
+    catch { const i = document.getElementById(el.dataset.id); i?.select(); toast('Sélectionné : copie-le'); }
+  },
+  healthRefresh: async () => {
+    try { await pullHealth(); refresh(); toast(health.updated ? 'Données Santé à jour' : 'Rien reçu pour l\'instant', 'check'); }
+    catch { toast('Serveur injoignable'); }
+  },
+  healthRevoke: async () => {
+    if (!await confirmSheet({ title: 'Déconnecter Apple Santé ?', text: 'La clé est supprimée et le serveur efface les données Santé reçues. Les séances déjà importées restent dans Sport.', ok: 'Déconnecter', danger: true })) return;
+    try { await apiPost('health_key', { revoke: true }); } catch { return toast('Serveur injoignable'); }
+    try { localStorage.removeItem(KEY_LS); localStorage.removeItem('life.health'); } catch {}
+    state.settings.health = false; save(); closeSheet(); refresh();
+    toast('Apple Santé déconnecté');
   },
 });

@@ -1,5 +1,5 @@
 // Journal alimentaire : résumé du jour, repas, eau, ajout d'aliments.
-import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb } from '../store.js';
+import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay } from '../store.js';
 import { MEALS, BASE_FOODS, plural } from '../data.js';
 import { icon } from '../icons.js';
 import { mascotEmpty } from '../mascot.js';
@@ -34,8 +34,23 @@ const macro = (cls, label, v, goal) => `<div class="macro ${cls}">
   <div class="bar"><i style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></i></div>
   <div class="of tnum">sur ${goal} g</div></div>`;
 
+// Pas + dépense active venant d'Apple Santé (si connecté dans Profil)
+function activityCard(t) {
+  if (!state.settings.health) return '';
+  const hd = healthDay(cur);
+  const at = hd?.at ? new Date(hd.at * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="card activity">
+    <div class="ico">${icon('steps')}</div>
+    <div class="info">
+      <div class="t"><b>Activité</b><span class="muted small">${hd ? `Apple Santé${at ? ' · ' + at : ''}` : 'Pas encore de données'}</span></div>
+      ${hd ? `<div class="act-kpis"><span><b class="tnum">${fr0(hd.steps || 0)}</b> pas</span><span>${icon('flame')}<b class="tnum">${fr0(hd.kcal || 0)}</b> kcal actives</span></div>
+        <p class="muted small">${t.active !== null && !state.profile.kcalOverride ? 'Déjà comptées dans ton objectif du jour.' : 'Ton objectif est fixé à la main dans Profil.'}</p>`
+      : `<p class="muted small">Ton objectif utilise ton niveau d'activité du profil en attendant l'envoi du Raccourci.</p>`}
+    </div></div>`;
+}
+
 export function journalView() {
-  const t = targets(), tot = dayTotals(cur), d = state.diary[cur];
+  const t = targets(state.profile, cur), tot = dayTotals(cur), d = state.diary[cur];
   const water = d?.water || 0, wg = state.profile.waterGoal;
   const onboard = !state.settings.onboarded ? `<div class="card note" style="display:flex;gap:12px;align-items:center">
       <div style="flex:1">Renseigne ton profil pour calculer ton objectif calorique personnalisé.</div>
@@ -69,6 +84,7 @@ export function journalView() {
           ${macro('f', 'Lipides', tot.f, t.f)}
         </div>
       </div>
+      ${activityCard(t)}
       <div class="card water">
         <div class="ico">${icon('drop')}</div>
         <div class="info">

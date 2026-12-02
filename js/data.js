@@ -288,6 +288,8 @@ export const EXERCISES = [
   ['jumping-jacks', 'Jumping jacks', 'Cardio', 'time'],
   ['boxing', 'Boxe / sac de frappe', 'Cardio', 'time'],
   ['hiit', 'HIIT / circuit', 'Cardio', 'time'],
+  ['walking', 'Marche / randonnée', 'Cardio', 'cardio'],
+  ['cardio-other', 'Autre activité', 'Cardio', 'cardio'],
 ].map(([id, n, m, t]) => ({ id, n, m, t }));
 
 export const PROGRAMS = [

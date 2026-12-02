@@ -14,6 +14,10 @@
  *   formats                  POST  (auth) {name, brand?, code?, serving?, pack?, unit?} -> {formats: [{label, grams}], note, left}
  *   estimate                 POST  (auth) {text}  (ex. « 1 paquet de Palmito LU ») -> {items, note, left}
  *   delete_account           POST  (auth) {password}
+ *   health_key               POST  (auth) {revoke?: bool}   -> {key} (clé à coller dans le Raccourci iPhone)
+ *   health_pull              GET   (auth)                  -> {connected, days, workouts, updated}
+ *   health                   POST  en-tête « X-Health-Key » : pas, dépense active et séances envoyés par
+ *                                  le Raccourci iPhone ({date, steps, kcal, workouts}) ou Health Auto Export ({data: {metrics, workouts}})
  *
  * Authentification : en-tête « X-Auth-Token ».
  */
@@ -80,6 +84,7 @@ function install(): void
             'CREATE TABLE IF NOT EXISTS life_data (user_id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL, updated_at INTEGER NOT NULL)',
             'CREATE TABLE IF NOT EXISTS life_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, rev INTEGER NOT NULL, body TEXT NOT NULL, saved_at INTEGER NOT NULL)',
             'CREATE TABLE IF NOT EXISTS life_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)',
+            'CREATE TABLE IF NOT EXISTS life_health (user_id INTEGER PRIMARY KEY, key_hash TEXT NOT NULL UNIQUE, body TEXT NOT NULL, updated_at INTEGER NOT NULL)',
         ];
     } else {
         $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
@@ -89,6 +94,7 @@ function install(): void
             "CREATE TABLE IF NOT EXISTS life_data (user_id INT UNSIGNED PRIMARY KEY, rev INT UNSIGNED NOT NULL, body MEDIUMTEXT NOT NULL, updated_at INT UNSIGNED NOT NULL) $t",
             "CREATE TABLE IF NOT EXISTS life_history (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, rev INT UNSIGNED NOT NULL, body MEDIUMTEXT NOT NULL, saved_at INT UNSIGNED NOT NULL, INDEX (user_id, id)) $t",
             "CREATE TABLE IF NOT EXISTS life_attempts (ip VARCHAR(64) NOT NULL, at INT UNSIGNED NOT NULL, INDEX (ip, at)) $t",
+            "CREATE TABLE IF NOT EXISTS life_health (user_id INT UNSIGNED PRIMARY KEY, key_hash CHAR(64) NOT NULL UNIQUE, body MEDIUMTEXT NOT NULL, updated_at INT UNSIGNED NOT NULL) $t",
         ];
     }
     foreach ($sql as $q) db()->exec($q);
@@ -149,6 +155,8 @@ function currentData(int $uid): ?array
     $st->execute([$uid]);
     return $st->fetch() ?: null;
 }
+
+require __DIR__ . '/health.php';
 
 $a = $_GET['a'] ?? '';
 
@@ -286,9 +294,40 @@ switch ($a) {
         $st->execute([$uid]);
         $u = $st->fetch();
         if (!$u || !password_verify((string)($in['password'] ?? ''), $u['pass_hash'])) out(401, ['error' => 'bad_credentials']);
-        foreach (['life_tokens', 'life_data', 'life_history'] as $t) db()->prepare("DELETE FROM $t WHERE user_id = ?")->execute([$uid]);
+        foreach (['life_tokens', 'life_data', 'life_history', 'life_health'] as $t) db()->prepare("DELETE FROM $t WHERE user_id = ?")->execute([$uid]);
         db()->prepare('DELETE FROM life_users WHERE id = ?')->execute([$uid]);
         out(200, ['ok' => true]);
+
+    case 'health_key':
+        requirePost();
+        $uid = authUser();
+        install();
+        if (!empty(input()['revoke'])) {
+            db()->prepare('DELETE FROM life_health WHERE user_id = ?')->execute([$uid]);
+            out(200, ['ok' => true]);
+        }
+        $key = bin2hex(random_bytes(24));
+        $st = db()->prepare('SELECT body FROM life_health WHERE user_id = ?');
+        $st->execute([$uid]);
+        $body = $st->fetch()['body'] ?? '{"days":{},"workouts":[]}';
+        db()->prepare('DELETE FROM life_health WHERE user_id = ?')->execute([$uid]);
+        db()->prepare('INSERT INTO life_health (user_id, key_hash, body, updated_at) VALUES (?, ?, ?, ?)')
+            ->execute([$uid, hash('sha256', $key), $body, 0]);
+        out(200, ['key' => $key]);
+
+    case 'health_pull':
+        $uid = authUser();
+        install();
+        $st = db()->prepare('SELECT body, updated_at FROM life_health WHERE user_id = ?');
+        $st->execute([$uid]);
+        $row = $st->fetch();
+        if (!$row) out(200, ['connected' => false]);
+        $b = json_decode($row['body'], true) ?: [];
+        out(200, ['connected' => true, 'days' => (object)($b['days'] ?? []), 'workouts' => $b['workouts'] ?? [], 'updated' => (int)$row['updated_at']]);
+
+    case 'health':
+        requirePost();
+        healthPush($cfg);
 
     default:
         out(404, ['error' => 'unknown_action']);
