@@ -25,11 +25,14 @@ function applyTheme() {
   else document.documentElement.dataset.theme = t;
 }
 
+let navRoute = null;
 function renderNav(r) {
+  const keys = Object.keys(ROUTES), hop = navRoute !== null && navRoute !== r;
+  navRoute = r;
   document.getElementById('nav').innerHTML = `<div class="brand"><img src="assets/icon.svg" alt="">Life</div>` +
     Object.entries(ROUTES).map(([k, v]) => `<a href="#${k}" class="${k === r ? 'on' : ''}" ${k === r ? 'aria-current="page"' : ''}>
       ${icon(v.icon)}<span>${v.label}</span>${k === 'sport' && state.active && r !== 'sport' ? '<i class="dot"></i>' : ''}</a>`).join('') +
-    `<img class="nav-mascot" src="${mascotSrc(ROUTE_POSE[r])}" alt="">`;
+    `<img class="nav-mascot${hop ? ' hop' : ''}" style="--i:${keys.indexOf(r)};--n:${keys.length}" src="${mascotSrc(ROUTE_POSE[r])}" alt="">`;
 }
 
 function render() {
