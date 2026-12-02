@@ -16,7 +16,7 @@
  *   delete_account           POST  (auth) {password}
  *   health_key               POST  (auth) {revoke?: bool}   -> {key} (clé à coller dans le Raccourci iPhone)
  *   health_pull              GET   (auth)                  -> {connected, days, workouts, updated}
- *   health                   POST  en-tête « X-Health-Key » : pas, dépense active et séances envoyés par
+ *   health                   GET/POST  clé « X-Health-Key » (ou ?k=) : pas, dépense active et séances envoyés par
  *                                  le Raccourci iPhone ({date, steps, kcal, workouts}) ou Health Auto Export ({data: {metrics, workouts}})
  *
  * Authentification : en-tête « X-Auth-Token ».
@@ -326,8 +326,7 @@ switch ($a) {
         out(200, ['connected' => true, 'days' => (object)($b['days'] ?? []), 'workouts' => $b['workouts'] ?? [], 'updated' => (int)$row['updated_at']]);
 
     case 'health':
-        requirePost();
-        healthPush($cfg);
+        healthPush($cfg);   // GET ou POST : le Raccourci peut tout mettre dans l'adresse
 
     default:
         out(404, ['error' => 'unknown_action']);

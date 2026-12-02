@@ -266,24 +266,24 @@ const copyRow = (label, value, id) => `<label class="field full"><span>${label}<
   <div class="copy-row"><input class="input" id="${id}" value="${esc(value)}" readonly><button class="btn sm" data-act="healthCopy" data-id="${id}">${icon('copy')} Copier</button></div></label>`;
 
 function guideSheet(key) {
+  const start = key ? `${HEALTH_URL}&k=${key}&steps=` : '';
   openSheet(() => `${sheetHead('Raccourci Apple Santé', 'À faire une fois sur ton iPhone')}
     <div class="stack guide">
-      ${key ? `<div class="form-grid">${copyRow('Adresse', HEALTH_URL, 'hk-url')}${copyRow('Clé (garde-la pour toi)', key, 'hk-key')}</div>`
+      ${key ? `<div class="form-grid">${copyRow('Début de l\'adresse (contient ta clé, garde-la pour toi)', start, 'hk-start')}${copyRow('À coller entre les deux', '&kcal=', 'hk-mid')}</div>`
         : `<p class="note small">La clé ne s'affiche que sur l'appareil qui l'a créée. Sinon, crée une nouvelle clé (l'ancienne ne marchera plus) : <button class="link-btn" data-act="healthConnect">Nouvelle clé</button></p>`}
       <ol class="steps">
         <li>Ouvre <b>Raccourcis</b> → <b>+</b> (nouveau raccourci), nomme-le « Life Santé ».</li>
         <li>Ajoute <b>Rechercher des échantillons de santé</b> : Type <b>Nombre de pas</b>, Date de début <b>est aujourd'hui</b>.</li>
-        <li>Ajoute <b>Calculer des statistiques</b> : <b>Somme</b> de <i>Échantillons de santé</i>. Renomme le résultat « Pas » (touche la variable → Renommer).</li>
-        <li>Refais les étapes 2 et 3 avec le type <b>Énergie active</b>, et nomme le résultat « Kcal ».</li>
-        <li>Ajoute <b>Formater la date</b> : <i>Date actuelle</i>, format <b>Personnalisé</b> <code>yyyy-MM-dd</code>.</li>
-        <li>Ajoute <b>Obtenir le contenu de l'URL</b> avec l'<b>adresse</b> ci-dessus, puis touche <b>Afficher plus</b> :
-          <ul><li>Méthode : <b>POST</b></li>
-          <li>En-têtes : <code>X-Health-Key</code> = ta <b>clé</b></li>
-          <li>Corps de la requête : <b>JSON</b>, avec <code>date</code> (Texte → <i>Date formatée</i>), <code>steps</code> (Nombre → <i>Pas</i>) et <code>kcal</code> (Nombre → <i>Kcal</i>)</li></ul></li>
-        <li>Lance-le une fois avec ▶︎ : autorise l'accès à Santé. Il doit répondre « Life : 1 jour(s)… reçus ».</li>
+        <li>Ajoute <b>Calculer des statistiques</b> : <b>Somme</b> de <i>Échantillons de santé</i>. Puis ajoute <b>Définir la variable</b> et nomme-la <b>Pas</b>.</li>
+        <li>Refais l'étape 2 avec le type <b>Énergie active</b>, puis <b>Calculer des statistiques</b> (Somme) et <b>Définir la variable</b> nommée <b>Kcal</b>.</li>
+        <li>Ajoute l'action <b>Texte</b>. Dedans, colle le <b>début de l'adresse</b> copié ci-dessus. Juste après, sans espace, insère la variable <b>Pas</b> (barre au-dessus du clavier → <i>Sélectionner une variable</i>), colle <code>&amp;kcal=</code>, puis insère la variable <b>Kcal</b>.
+          <br><span class="muted">Le texte doit ressembler à : <code>…a=health&amp;k=…&amp;steps=</code><i>Pas</i><code>&amp;kcal=</code><i>Kcal</i></span></li>
+        <li>Ajoute <b>Obtenir le contenu de l'URL</b>. Elle prend toute seule le <i>Texte</i> au-dessus : rien d'autre à régler (pas besoin d'« Afficher plus »).
+          <br><span class="muted">Si le champ bleu affiche autre chose que « Texte » : touche-le → <i>Effacer</i>, puis touche-le à nouveau et choisis <i>Texte</i>.</span></li>
+        <li>Lance-le une fois avec ▶︎ et autorise l'accès à Santé. En ajoutant <b>Afficher le résultat</b> à la fin, tu dois voir « Life : 1 jour(s)… reçus ».</li>
         <li>Onglet <b>Automatisation</b> → <b>+</b> → <b>Heure de la journée</b> (par ex. 13 h, 19 h et 23 h), <b>Exécuter immédiatement</b>, action <b>Exécuter le raccourci</b> « Life Santé ».</li>
       </ol>
-      <div class="note small"><b>Séances de cardio dans Sport :</b> Raccourcis ne donne pas le détail des séances (type, distance). L'app <b>Health Auto Export</b> sait les envoyer : Automatisations → <b>REST API</b>, même adresse, en-tête <code>X-Health-Key</code>, format <b>JSON</b>, données <i>Workouts</i> (+ <i>Step Count</i> et <i>Active Energy</i> si tu veux remplacer le Raccourci), agrégation <b>par jour</b>. Course, vélo, marche, natation, rameur… apparaissent alors dans ton historique Sport ; la muscu reste à noter dans Life.</div>
+      <div class="note small"><b>Séances de cardio dans Sport :</b> Raccourcis ne donne pas le détail des séances (type, distance). L'app <b>Health Auto Export</b> sait les envoyer : Automatisations → <b>REST API</b>, adresse <code>${esc(HEALTH_URL)}</code>, en-tête <code>X-Health-Key</code> = ta clé, format <b>JSON</b>, données <i>Workouts</i> (+ <i>Step Count</i> et <i>Active Energy</i> si tu veux remplacer le Raccourci), agrégation <b>par jour</b>. Course, vélo, marche, natation, rameur… apparaissent alors dans ton historique Sport ; la muscu reste à noter dans Life.${key ? ` Ta clé seule : <code>${esc(key)}</code>` : ''}</div>
     </div>`);
 }
 

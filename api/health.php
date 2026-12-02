@@ -3,7 +3,8 @@
  * Life — réception des données Apple Santé.
  *
  * Deux expéditeurs possibles, authentifiés par la clé « X-Health-Key » générée dans Profil :
- *  - le Raccourci iPhone :  {"date": "2026-12-02", "steps": 8532, "kcal": 412, "workouts": [...]}
+ *  - le Raccourci iPhone :  index.php?a=health&k=CLÉ&steps=8532&kcal=412 (GET ou POST, date = aujourd'hui par défaut)
+ *                            ou en JSON {"date": "2026-12-02", "steps": 8532, "kcal": 412, "workouts": [...]}
  *    (les nombres peuvent arriver en texte « 8 532 » / « 412,5 » ou en liste de valeurs à additionner)
  *  - l'app Health Auto Export (automatisation « REST API », format JSON v2) : {"data": {"metrics": [...], "workouts": [...]}}
  *
@@ -100,7 +101,8 @@ function hWorkout(array $w): ?array
 function healthPush(array $cfg): void
 {
     date_default_timezone_set($cfg['timezone'] ?? 'Europe/Paris');
-    $key = (string)($_SERVER['HTTP_X_HEALTH_KEY'] ?? '');
+    // clé en en-tête (Health Auto Export) ou dans l'adresse (?k=…, plus simple à régler dans Raccourcis)
+    $key = (string)($_SERVER['HTTP_X_HEALTH_KEY'] ?? $_GET['k'] ?? '');
     if (!preg_match('/^[a-f0-9]{48}$/', $key)) out(401, ['error' => 'bad_key']);
     $st = db()->prepare('SELECT user_id, body FROM life_health WHERE key_hash = ?');
     $st->execute([hash('sha256', $key)]);
@@ -109,8 +111,11 @@ function healthPush(array $cfg): void
 
     $raw = file_get_contents('php://input', false, null, 0, 4 * 1024 * 1024 + 1);
     if ($raw === false || strlen($raw) > 4 * 1024 * 1024) out(413, ['error' => 'too_large']);
-    $in = json_decode($raw, true);
+    $in = trim($raw) === '' ? [] : json_decode($raw, true);
     if (!is_array($in)) out(400, ['error' => 'bad_json']);
+    // valeurs passées dans l'adresse : ?a=health&k=…&steps=8532&kcal=412[&date=2026-12-02]
+    foreach (['steps', 'kcal', 'date'] as $f) if (!isset($in[$f]) && isset($_GET[$f]) && $_GET[$f] !== '') $in[$f] = (string)$_GET[$f];
+    if (!isset($in['data']) && !isset($in['steps']) && !isset($in['kcal']) && empty($in['workouts'])) out(400, ['error' => 'no_data']);
 
     $body = json_decode($row['body'], true) ?: [];
     $days = $body['days'] ?? [];
