@@ -468,3 +468,25 @@ export function plural(label, n) {
   const pl = /(s|x|z)$/.test(first) ? first : /(eau|eu)$/.test(first) ? first + 'x' : /^carré$/.test(first) ? first + 's' : first + 's';
   return [pl, ...rest].join(' ');
 }
+
+// Mots-clés de recherche en plus du nom (synonymes FR courants, termes anglais de salle).
+export const EX_KEYWORDS = {
+  'bench': 'bench press barre plat', 'incline': 'bench incline barre', 'decline': 'bench decline',
+  'fly-cable': 'croise croises poulie haute vis-a-vis crossover cable cross', 'low-cable-cross': 'croise croises poulie vis-a-vis crossover cable cross',
+  'incline-fly-cable': 'croise poulie basse', 'fly-cable-flat': 'croise poulie', 'fly-db': 'ecarte couche flyes', 'incline-fly-db': 'flyes',
+  'pec-deck': 'butterfly ecarte machine', 'chest-press': 'developpe machine', 'dips-chest': 'barres paralleles', 'dips': 'barres paralleles',
+  'pushdown': 'poulie haute pushdown barre triceps', 'pushdown-rope': 'poulie haute pushdown triceps rope', 'pushdown-vbar': 'poulie haute pushdown',
+  'pushdown-reverse': 'poulie haute pushdown supination', 'pushdown-one': 'poulie haute pushdown un bras',
+  'overhead-rope': 'au-dessus tete overhead poulie triceps french press rope', 'overhead-ext': 'au-dessus tete overhead triceps french press',
+  'overhead-ext-one': 'au-dessus tete overhead triceps', 'overhead-bb': 'au-dessus tete overhead triceps french press',
+  'skull': 'french press skull crusher triceps ez', 'skull-db': 'skull crusher triceps french press', 'kickback': 'triceps',
+  'lat-pull': 'tirage poitrine lat pulldown dorsaux poulie haute', 'lat-close': 'pulldown triangle', 'lat-vbar': 'pulldown triangle',
+  'cable-row': 'rowing assis poulie basse seated row', 'row-cable-one': 'rowing assis poulie basse', 'row-db': 'rowing un bras',
+  'pullover': 'bras tendus poulie', 'pullover-rope': 'bras tendus poulie',
+  'lateral': 'elevation deltoide', 'lateral-cable': 'elevation deltoide', 'reardelt': 'deltoide arriere rear delt', 'reardelt-cable': 'deltoide arriere rear delt',
+  'reardelt-machine': 'deltoide arriere oiseau machine butterfly inverse', 'facepull': 'tirage visage corde poulie',
+  'curl-cable': 'biceps poulie', 'curl-high-cable': 'biceps', 'hammer-rope': 'poulie', 'preacher': 'larry scott', 'preacher-db': 'larry scott', 'preacher-machine': 'larry scott',
+  'leg-curl': 'ischios allonge', 'leg-curl-seat': 'ischios', 'leg-curl-stand': 'ischios', 'leg-ext': 'quadriceps', 'rdl': 'rdl ischios', 'rdl-db': 'rdl ischios',
+  'hip-thrust': 'fessiers', 'calf-stand': 'extension', 'calf-seat': 'extension', 'deadlift': 'deadlift sdt', 'squat': 'barre',
+  'abductor': 'abduction', 'adductor': 'adduction', 'kickback-cable': 'poulie fessiers', 'crunch-cable': 'poulie corde',
+};

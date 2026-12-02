@@ -1,6 +1,6 @@
 // Musculation : routines, séance guidée, minuteur de repos, records, historique.
 import { state, save, uid, num, tomb } from '../store.js';
-import { EXERCISES, PROGRAMS, MUSCLES } from '../data.js';
+import { EXERCISES, PROGRAMS, MUSCLES, EX_KEYWORDS } from '../data.js';
 import { MEDIA, MEDIA_BASE } from '../exmedia.js';
 import { icon } from '../icons.js';
 import { mascotImg, mascotEmpty } from '../mascot.js';
@@ -492,9 +492,40 @@ function pickHtml() {
       <button class="btn block" data-act="newExercise">${icon('plus')} Créer un exercice</button>
     </div>`;
 }
+// Recherche mot à mot : chaque mot de la requête doit commencer un mot du nom, du groupe, des mots-clés
+// ou du nom anglais. Les petits mots et les chiffres (« 3 × 12 ») sont ignorés, singulier = pluriel.
+const STOP = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'a', 'au', 'aux', 'en', 'et', 'ou', 'un', 'une', 'avec', 'sur', 'par', 'pour', 'd', 'seule', 'seul', 'variante', 'alternant', 'semaine', 'autre', 'x']);
+const stem = w => w.length > 3 ? w.replace(/(es|s|x)$/, '') : w;
+const SYN = { croise: ['ecarte', 'crossover'], ecarte: ['croise', 'fly'], tete: ['nuque', 'overhead'], nuque: ['tete', 'overhead'], corde: ['rope'], rope: ['corde'], haltere: ['dumbbell'], poulie: ['cable'], cable: ['poulie'], tirage: ['rowing', 'pulldown'], developpe: ['press'], pompe: ['pushup'], traction: ['pullup', 'chin'] };
+const toWords = s => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+function queryWords(q) {
+  return [...new Set(toWords(q).filter(w => /[a-z]/.test(w) && !STOP.has(w)).map(stem))];
+}
+const hayCache = new Map();
+function hay(e) {
+  let h = hayCache.get(e.id);
+  if (!h || h.n !== e.n) {
+    h = { n: e.n, w: toWords(`${e.n} ${e.m} ${EX_KEYWORDS[e.id] || ''} ${MEDIA[e.id]?.src || ''}`).map(stem) };
+    hayCache.set(e.id, h);
+  }
+  return h.w;
+}
+function matchScore(e, words) {
+  const h = hay(e);
+  return words.filter(w => [w, ...(SYN[w] || [])].some(v => h.some(x => x.startsWith(v)))).length;
+}
+function nameHits(e, words) {
+  const h = toWords(e.n).map(stem);
+  return words.filter(w => h.some(x => x.startsWith(w))).length;
+}
 function pickList() {
-  const q = norm(pick.q.trim());
-  const l = allEx().filter(e => (pick.m === 'Tous' || (pick.m === 'Perso' ? e.custom : e.m === pick.m)) && (!q || norm(e.n + ' ' + e.m).includes(q)));
+  const words = queryWords(pick.q);
+  const need = Math.max(1, Math.ceil(words.length * 0.6));
+  const l = allEx().filter(e => pick.m === 'Tous' || (pick.m === 'Perso' ? e.custom : e.m === pick.m))
+    .map(e => ({ e, s: words.length ? matchScore(e, words) : 0, t: words.length ? nameHits(e, words) : 0 }))
+    .filter(x => !words.length || x.s >= need)
+    .sort((a, b) => b.s - a.s || b.t - a.t)
+    .map(x => x.e);
   if (!l.length) return `<div class="empty small">Aucun exercice trouvé.</div>`;
   return `<div class="list">${l.map(e => {
     const last = lastSets(e.id);
