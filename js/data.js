@@ -339,7 +339,7 @@ export const PROGRAMS = [
     id: 'home-easy', name: 'Renfo maison débutant', rest: 60,
     desc: 'A et B en alternance, 3 à 4 fois / semaine · ~25 min, sans matériel (une chaise et une table suffisent). Quand toutes les séries passent facilement, ajoute 2 répétitions ou 10 s.',
     routines: [
-      { name: 'Maison débutant A', items: [['squat-bw', 3, 15], ['pushup-incline', 3, 10], ['glute-bridge-bw', 3, 15], ['back-ext', 3, 12], ['lunge-bw', 3, 8], ['plank', 3, 30]] },
+      { name: 'Maison débutant A', items: [['squat-bw', 3, 15], ['pushup', 3, 12], ['glute-bridge-bw', 3, 15], ['back-ext', 3, 12], ['lunge-bw', 3, 8], ['plank', 3, 30]] },
       { name: 'Maison débutant B', items: [['wall-sit', 3, 30], ['bench-dips', 3, 8], ['glute-kickback', 3, 12], ['inverted-row', 3, 8], ['deadbug', 3, 10], ['side-plank', 3, 20]] },
     ],
   },
