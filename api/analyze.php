@@ -139,12 +139,14 @@ function aiClient(array $cfg): Client
 }
 
 // Quota journalier (protège la facture même si un compte était compromis).
-// « photo » = analyses nutrition (photo, texte, formats) ; « finance » = questions à l'assistant budget.
+// « photo » = analyses nutrition (photo, texte, formats) ; « finance » = assistant budget ; « coach » = bilans corps.
 function takeQuota(int $uid, array $cfg, string $kind = 'photo'): array
 {
-    [$table, $limit] = $kind === 'finance'
-        ? ['life_usage_fin', (int)($cfg['finance_daily_limit'] ?? 40)]
-        : ['life_usage', (int)($cfg['photo_daily_limit'] ?? 30)];
+    [$table, $limit] = match ($kind) {
+        'finance' => ['life_usage_fin', (int)($cfg['finance_daily_limit'] ?? 40)],
+        'coach' => ['life_usage_coach', (int)($cfg['coach_daily_limit'] ?? 20)],
+        default => ['life_usage', (int)($cfg['photo_daily_limit'] ?? 30)],
+    };
     $day = gmdate('Y-m-d');
     db()->exec(isSqlite()
         ? "CREATE TABLE IF NOT EXISTS $table (user_id INTEGER NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (user_id, day))"
@@ -370,4 +372,70 @@ function financeChat(int $uid, array $in, array $cfg): void
     foreach ($msg->content as $block) if ($block->type === 'text') $text .= $block->text;
     if (trim($text) === '') out(502, ['error' => 'photo_failed']);
     out(200, ['text' => mb_substr($text, 0, 8000), 'left' => max(0, $limit - $used - 1)]);
+}
+
+
+// ---------- Coach : bilan nutrition / sport / corps ----------
+const COACH_SYSTEM = <<<TXT
+Tu es le coach de l'app Life : nutrition, entraînement et composition corporelle. Tu parles en français, tu tutoies,
+tu es direct, encourageant et concret. L'utilisateur veut perdre du gras tout en gagnant (ou gardant) du muscle.
+Tu reçois un résumé chiffré de ses 8 dernières semaines : profil, objectifs, repas notés, pas, séances, progression
+des charges, pesées et mensurations.
+
+Comment analyser :
+- Croise les données : l'évolution du poids (tendance, pas une pesée isolée) et du tour de taille face à l'apport
+  moyen, aux protéines, à l'activité et aux séances. Le tour de taille qui baisse avec un poids stable = recomposition.
+- Repères : perte saine ≈ 0,5 à 1 % du poids par semaine ; protéines 1,6 à 2,2 g/kg ; fibres ≥ 14 g / 1 000 kcal ;
+  sucres totaux < 100 g ; saturés < 10 % des kcal ; sel < 5 g ; 2 à 4 séances de muscu par semaine avec des charges
+  qui montent ou se maintiennent (signe qu'on garde le muscle en sèche).
+- Regarde la régularité : jours notés, écarts du week-end, aliments qui pèsent le plus, oublis probables
+  (une journée très basse en calories est souvent une journée mal notée).
+- Une pesée seule varie de ± 1 kg (eau, sel, glucides) : ne conclus rien sur une seule semaine.
+- S'il y a trop peu de données (moins de 2 pesées, peu de jours notés), dis-le et explique quoi noter pour un vrai bilan.
+- Appuie-toi uniquement sur les chiffres fournis : n'invente pas de données. Cite les chiffres utiles.
+
+Pour un bilan, utilise exactement cette structure (titres en gras, listes à tirets, 250 à 400 mots) :
+**En bref** : 2 phrases, le verdict (ça avance, ça stagne, ou trop vite).
+**Ce qui va** : 2 à 4 points chiffrés.
+**Ce qui coince** : 2 à 4 points chiffrés, du plus important au moins important.
+**Cette semaine** : 3 actions précises et mesurables (ex. « vise 150 g de protéines : ajoute un skyr au goûter »).
+Pour une question, réponds directement et brièvement, avec ses chiffres.
+
+Limites : pas de diagnostic médical, pas de régime extrême (jamais sous le métabolisme de base, pas de jeûne prolongé,
+pas de compléments à risque). Si tu vois une perte trop rapide, des apports très bas répétés ou un signe de malaise,
+dis-le avec bienveillance et conseille d'en parler à un médecin ou un diététicien.
+TXT;
+
+function coachChat(int $uid, array $in, array $cfg): void
+{
+    $client = aiClient($cfg);
+    $context = mb_substr((string)($in['context'] ?? ''), 0, 30000);
+    $msgs = [];
+    foreach (array_slice((array)($in['messages'] ?? []), -12) as $m) {
+        $role = ($m['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
+        $text = trim(mb_substr((string)($m['content'] ?? ''), 0, 4000));
+        if ($text === '') continue;
+        if ($msgs && end($msgs)['role'] === $role) { $msgs[count($msgs) - 1]['content'] .= "\n\n" . $text; continue; }
+        $msgs[] = ['role' => $role, 'content' => $text];
+    }
+    while ($msgs && $msgs[0]['role'] !== 'user') array_shift($msgs);
+    if (!$msgs || end($msgs)['role'] !== 'user' || $context === '') out(400, ['error' => 'bad_text']);
+
+    [$limit, $used] = takeQuota($uid, $cfg, 'coach');
+    $msg = callClaude(fn() => $client->beta->messages->create(
+        model: AI_MODEL,
+        maxTokens: 16000,
+        system: COACH_SYSTEM . "\n\nSes données :\n" . $context,
+        messages: $msgs,
+        thinking: ['type' => 'adaptive'],
+        outputConfig: ['effort' => 'medium'],
+        fallbacks: 'default',
+        betas: ['server-side-fallback-2026-07-01'],
+        requestOptions: ['timeout' => 110, 'maxRetries' => 1],
+    ));
+    if ($msg->stopReason === 'refusal') out(422, ['error' => 'photo_refused']);
+    $text = '';
+    foreach ($msg->content as $block) if ($block->type === 'text') $text .= $block->text;
+    if (trim($text) === '') out(502, ['error' => 'photo_failed']);
+    out(200, ['text' => mb_substr($text, 0, 10000), 'left' => max(0, $limit - $used - 1)]);
 }

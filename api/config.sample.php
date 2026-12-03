@@ -16,4 +16,6 @@ return [
     'photo_daily_limit' => 30,
     // Assistant budget : nombre max de questions par jour et par compte
     'finance_daily_limit' => 40,
+    // bilans du coach (Progrès → Bilan IA) par utilisateur et par jour
+    'coach_daily_limit' => 20,
 ];

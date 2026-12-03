@@ -11,6 +11,8 @@ export const r1 = n => Math.round((n || 0) * 10) / 10;
 export const fr = n => r1(n).toLocaleString('fr-FR');
 export const fr0 = n => r0(n).toLocaleString('fr-FR');
 // minuscules, sans accents, « œ » -> « oe » (pour que « oeuf » trouve « Œuf »)
+// mini-markdown des réponses IA : **gras**, listes à tirets, titres « ## »
+export const md = s => esc(s).replace(/^#{1,4} (.+)$/gm, '<b>$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-•] (.+)$/gm, '<li>$1</li>').replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`).replace(/\n/g, '<br>').replace(/<\/li><br>/g, '</li>').replace(/<br><ul>/g, '<ul>');
 export const norm = s => (s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export function relDay(ts) {

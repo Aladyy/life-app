@@ -2,7 +2,7 @@
 import { state, save, tomb } from '../store.js';
 import { icon } from '../icons.js';
 import { mascotImg, mascotEmpty } from '../mascot.js';
-import { actions, refresh, refreshSheet, esc, fr0, openSheet, closeSheet, sheetHead, toast, confirmSheet, barChart, norm } from '../ui.js';
+import { actions, refresh, refreshSheet, esc, fr0, openSheet, closeSheet, sheetHead, toast, confirmSheet, barChart, norm, md } from '../ui.js';
 import { sync, apiPost } from '../sync.js';
 import {
   CATS, catById, isSpendCat, merchantKey, readText, parseOFX, analyzeCSV, csvToTx, prepareImport,
@@ -161,7 +161,6 @@ function doImport(rows) {
 
 // ---------- Assistant ----------
 let chat = { msgs: [], loading: false };
-const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-•] (.+)$/gm, '<li>$1</li>').replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`).replace(/\n/g, '<br>').replace(/<\/li><br>/g, '</li>').replace(/<br><ul>/g, '<ul>');
 
 function chatHtml() {
   return `${sheetHead(`${icon('sparkle')} Assistant budget`, monthLabel(month))}

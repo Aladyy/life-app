@@ -6,6 +6,7 @@ import { actions, refresh, esc, fr, fr0, r0, lineChart, barChart, openSheet, she
 import { exById, fmtSet, setScore } from './gym.js';
 import { weightCardBody, tdeeCard, measuresCard } from '../body.js';
 import '../share.js';
+import { coachCard } from '../coach.js';
 
 const short = k => parseDk(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
@@ -43,6 +44,7 @@ export function progressView() {
   <div class="page-head"><h1>Progrès</h1>
     <button class="btn sm primary" data-act="shareProgress">${icon('upload')} Partager</button></div>
   <div class="grid-2 even">
+    ${coachCard()}
     <div class="card">
       <div class="card-head"><h2>Poids</h2><span class="sub">${lastW ? 'Pesée ' + relDay(parseDk(lastW.date)) : ''}</span></div>
       ${weightCardBody()}

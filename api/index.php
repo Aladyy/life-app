@@ -13,6 +13,7 @@
  *   finance_chat             POST  (auth) {messages: [{role, content}], context} -> {text, left}
  *   formats                  POST  (auth) {name, brand?, code?, serving?, pack?, unit?} -> {formats: [{label, grams}], note, left}
  *   estimate                 POST  (auth) {text}  (ex. « 1 paquet de Palmito LU ») -> {items, note, left}
+ *   coach_chat               POST  (auth) {messages: [{role, content}], context} -> {text, left}  (bilan corps / nutrition / sport)
  *   delete_account           POST  (auth) {password}
  *   health_key               POST  (auth) {revoke?: bool}   -> {key} (clé à coller dans le Raccourci iPhone)
  *   health_pull              GET   (auth)                  -> {connected, days, workouts, updated}
@@ -279,6 +280,12 @@ switch ($a) {
         $uid = authUser();
         require __DIR__ . '/analyze.php';
         financeChat($uid, input(), $cfg);
+
+    case 'coach_chat':
+        requirePost();
+        $uid = authUser();
+        require __DIR__ . '/analyze.php';
+        coachChat($uid, input(), $cfg);
 
     case 'formats':
         requirePost();
