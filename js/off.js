@@ -23,6 +23,8 @@ function packSize(quantity) {
 
 const cleanBrand = b => (Array.isArray(b) ? b[0] : String(b || '').split(',')[0] || '').replace(/^[a-z]{2}:/, '').trim();
 const n = v => { const x = parseFloat(v); return Number.isFinite(x) ? Math.round(x * 10) / 10 : 0; };
+// valeur optionnelle : null si l'étiquette ne la donne pas (pour ne pas compter 0 g de fibres à tort)
+const nOpt = v => { const x = parseFloat(v); return Number.isFinite(x) ? Math.round(x * 100) / 100 : null; };
 
 let ctrl = null;
 
@@ -68,7 +70,7 @@ export async function fetchProduct(code) {
     img: p.image_front_small_url || null,
     per100: {
       kcal: Math.round(kcal), p: n(x.proteins_100g), c: n(x.carbohydrates_100g), f: n(x.fat_100g),
-      fib: n(x.fiber_100g), sug: n(x.sugars_100g), sat: n(x['saturated-fat_100g']), salt: n(x.salt_100g),
+      fib: nOpt(x.fiber_100g), sug: nOpt(x.sugars_100g), sat: nOpt(x['saturated-fat_100g']), salt: nOpt(x.salt_100g ?? (x.sodium_100g != null ? x.sodium_100g * 2.5 : null)),
     },
   };
 }

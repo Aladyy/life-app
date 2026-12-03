@@ -1,5 +1,5 @@
 // Journal alimentaire : résumé du jour, repas, eau, ajout d'aliments.
-import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay, stepsKcal, fromSteps, trainingKcal } from '../store.js';
+import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay, stepsKcal, fromSteps, trainingKcal, nutOf, microTargets, per100Of } from '../store.js';
 import { MEALS, BASE_FOODS, plural } from '../data.js';
 import { icon } from '../icons.js';
 import { mascotEmpty } from '../mascot.js';
@@ -45,6 +45,24 @@ const macro = (cls, label, v, goal) => `<div class="macro ${cls}">
   <div class="lbl"><span>${label}</span><b class="tnum">${r0(v)} g</b></div>
   <div class="bar"><i style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></i></div>
   <div class="of tnum">sur ${goal} g</div></div>`;
+
+// Fibres (objectif à atteindre) ; sucres, saturés, sel (plafonds à ne pas dépasser)
+function microCard(tot, kcal) {
+  const g = microTargets(kcal);
+  const row = (k, label, goal, isMax) => {
+    const v = tot[k], pct = goal ? Math.min(100, v / goal * 100) : 0;
+    const st = isMax ? (v > goal ? 'over' : v > goal * 0.85 ? 'near' : '') : (v >= goal ? 'done' : '');
+    return `<div class="micro ${st}"><div class="lbl"><span>${label}</span><b class="tnum">${k === 'salt' ? fr(v) : r0(v)}<small> / ${goal} g${isMax ? ' max' : ''}</small></b></div>
+      <div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  };
+  return `<details class="micros-box"${microOpen ? ' open' : ''}>
+    <summary data-act="microToggle"><span>Fibres, sucres, saturés, sel</span><span class="muted small tnum">Fibres ${r0(tot.fib)} / ${g.fib} g</span></summary>
+    <div class="micros">${row('fib', 'Fibres', g.fib, false)}${row('sug', 'Sucres', g.sug, true)}${row('sat', 'Saturés', g.sat, true)}${row('salt', 'Sel', g.salt, true)}</div>
+    ${tot.missing ? `<p class="muted small" style="margin-top:8px">${tot.missing} ${plural('aliment', tot.missing)} sans ces valeurs (ajout rapide, produit mal renseigné) : les totaux sont un minimum.</p>` : ''}
+    <p class="muted small" style="margin-top:6px">Fibres : 14 g / 1 000 kcal, elles calent et aident la digestion. Plafonds : sucres totaux 100 g (ANSES), saturés 10 % des kcal, sel 5 g (OMS).</p>
+  </details>`;
+}
+let microOpen = false;
 
 // Pas + dépense active venant d'Apple Santé (si connecté dans Profil)
 function activityCard(t) {
@@ -108,6 +126,7 @@ export function journalView() {
           ${macro('c', 'Glucides', tot.c, t.c)}
           ${macro('f', 'Lipides', tot.f, t.f)}
         </div>
+        ${microCard(tot, t.kcal)}
       </div>
       ${activityCard(t)}
       <div class="card water">
@@ -179,12 +198,13 @@ Object.assign(actions, {
     save(); refresh(); toast(`${prev.length} aliment(s) copié(s)`, 'check');
   },
   addFood: el => { mealOpen[`${cur}:${el.dataset.m}`] = true; openAddFood(el.dataset.m); },
+  microToggle: el => { microOpen = !microOpen; el.parentElement.open = microOpen; },
   toggleMeal: el => { const m = MEALS.find(x => x.id === el.dataset.m); mealOpen[`${cur}:${m.id}`] = isCollapsed(m); refresh(); },
   editEntry: el => {
     const e = state.diary[cur].meals[el.dataset.m].find(x => x.id === el.dataset.id);
     if (!e) return;
     if (e.quick) openQuick(el.dataset.m, e);
-    else openDetail({ id: e.foodId, name: e.name, brand: e.brand, per100: e.per100, serving: e.serving, code: e.code, unit: e.unit, portion: e.portion }, el.dataset.m, e);
+    else openDetail({ id: e.foodId, name: e.name, brand: e.brand, per100: per100Of(e), serving: e.serving, code: e.code, unit: e.unit, portion: e.portion }, el.dataset.m, e);
   },
 });
 
@@ -446,9 +466,13 @@ function persistFood(f) {
   save();
 }
 
-const nutFor = (per100, g) => { const r = g / 100; return { kcal: per100.kcal * r, p: per100.p * r, c: per100.c * r, f: per100.f * r }; };
+const nutFor = (per100, g) => nutOf(per100 || {}, g);
 const nutBig = n => `<div class="nut-big"><div><b class="tnum">${fr0(n.kcal)}</b><span>kcal</span></div>
-  <div class="p"><b class="tnum">${fr(n.p)}</b><span>Protéines</span></div><div class="c"><b class="tnum">${fr(n.c)}</b><span>Glucides</span></div><div class="f"><b class="tnum">${fr(n.f)}</b><span>Lipides</span></div></div>`;
+  <div class="p"><b class="tnum">${fr(n.p)}</b><span>Protéines</span></div><div class="c"><b class="tnum">${fr(n.c)}</b><span>Glucides</span></div><div class="f"><b class="tnum">${fr(n.f)}</b><span>Lipides</span></div></div>${microLine(n)}`;
+// fibres / sucres / saturés / sel de la quantité choisie (seulement ceux qu'on connaît)
+const MICRO = [['fib', 'Fibres'], ['sug', 'Sucres'], ['sat', 'Saturés'], ['salt', 'Sel']];
+const microLine = n => { const parts = MICRO.filter(([k]) => n[k] != null).map(([k, l]) => `<span>${l} <b class="tnum">${fr(n[k])} g</b></span>`);
+  return parts.length ? `<div class="micro-line">${parts.join('')}</div>` : ''; };
 
 function detailHtml() {
   const f = fd.food, x = f.per100;
@@ -549,6 +573,13 @@ Object.assign(actions, {
   },
 });
 
+// champs optionnels fibres / sucres / saturés / sel : vides = inconnus (pas 0)
+function readExtras(pre) {
+  const o = {};
+  for (const k of ['fib', 'sug', 'sat', 'salt']) { const v = document.getElementById(`${pre}-${k}`)?.value.trim(); if (v) o[k] = num(v); }
+  return o;
+}
+
 // ---------- Ajout rapide ----------
 let qa = null;
 function openQuick(meal, entry = null, tpl = undefined) {
@@ -561,6 +592,12 @@ function openQuick(meal, entry = null, tpl = undefined) {
       <label class="field"><span>Protéines</span><div class="input-unit"><input id="qa-p" class="input" inputmode="decimal" value="${x.p ?? ''}"><em>g</em></div></label>
       <label class="field"><span>Glucides</span><div class="input-unit"><input id="qa-c" class="input" inputmode="decimal" value="${x.c ?? ''}"><em>g</em></div></label>
       <label class="field"><span>Lipides</span><div class="input-unit"><input id="qa-f" class="input" inputmode="decimal" value="${x.f ?? ''}"><em>g</em></div></label>
+      <details class="field full more-nut"${x.fib != null || x.sug != null || x.sat != null || x.salt != null ? ' open' : ''}><summary>Fibres, sucres, saturés, sel (optionnel)</summary><div class="form-grid">
+        <label class="field"><span>Fibres</span><div class="input-unit"><input id="qa-fib" class="input" inputmode="decimal" value="${x.fib ?? ''}"><em>g</em></div></label>
+        <label class="field"><span>dont sucres</span><div class="input-unit"><input id="qa-sug" class="input" inputmode="decimal" value="${x.sug ?? ''}"><em>g</em></div></label>
+        <label class="field"><span>dont saturés</span><div class="input-unit"><input id="qa-sat" class="input" inputmode="decimal" value="${x.sat ?? ''}"><em>g</em></div></label>
+        <label class="field"><span>Sel</span><div class="input-unit"><input id="qa-salt" class="input" inputmode="decimal" value="${x.salt ?? ''}"><em>g</em></div></label>
+      </div></details>
     </div>
     <div class="sheet-actions">
       ${qa.tpl ? `<button class="btn" data-act="edBack">${icon('left')} Retour</button>` : entry ? `<button class="btn danger" data-act="qaDelete">${icon('trash')} Supprimer</button>` : ''}
@@ -570,7 +607,7 @@ function openQuick(meal, entry = null, tpl = undefined) {
 Object.assign(actions, {
   qaSave: () => {
     const v = id => num(document.getElementById(id).value);
-    const per100 = { kcal: v('qa-kcal'), p: v('qa-p'), c: v('qa-c'), f: v('qa-f') };
+    const per100 = { kcal: v('qa-kcal'), p: v('qa-p'), c: v('qa-c'), f: v('qa-f'), ...readExtras('qa') };
     if (!per100.kcal && !per100.p && !per100.c && !per100.f) return toast('Indique au moins les calories');
     if (!per100.kcal) per100.kcal = Math.round(per100.p * 4 + per100.c * 4 + per100.f * 9);
     if (qa.tpl) {
@@ -605,6 +642,12 @@ function openNewFood() {
       <label class="field"><span>Protéines</span><div class="input-unit"><input id="nf-p" class="input" inputmode="decimal"><em>g</em></div></label>
       <label class="field"><span>Glucides</span><div class="input-unit"><input id="nf-c" class="input" inputmode="decimal"><em>g</em></div></label>
       <label class="field"><span>Lipides</span><div class="input-unit"><input id="nf-f" class="input" inputmode="decimal"><em>g</em></div></label>
+      <details class="field full more-nut"${{}.fib != null || {}.sug != null || {}.sat != null || {}.salt != null ? ' open' : ''}><summary>Fibres, sucres, saturés, sel (optionnel)</summary><div class="form-grid">
+        <label class="field"><span>Fibres</span><div class="input-unit"><input id="nf-fib" class="input" inputmode="decimal" value="${{}.fib ?? ''}"><em>g</em></div></label>
+        <label class="field"><span>dont sucres</span><div class="input-unit"><input id="nf-sug" class="input" inputmode="decimal" value="${{}.sug ?? ''}"><em>g</em></div></label>
+        <label class="field"><span>dont saturés</span><div class="input-unit"><input id="nf-sat" class="input" inputmode="decimal" value="${{}.sat ?? ''}"><em>g</em></div></label>
+        <label class="field"><span>Sel</span><div class="input-unit"><input id="nf-salt" class="input" inputmode="decimal" value="${{}.salt ?? ''}"><em>g</em></div></label>
+      </div></details>
     </div>
     <div class="sheet-actions"><button class="btn" data-act="nfBack">Retour</button><button class="btn primary" data-act="nfSave">Créer</button></div>`,
   { onMount: b => b.querySelector('#nf-n').focus() });
@@ -615,7 +658,7 @@ Object.assign(actions, {
     const g = id => document.getElementById(id).value.trim();
     const name = g('nf-n');
     if (!name) return toast('Donne un nom à l’aliment');
-    const per100 = { kcal: num(g('nf-kcal')), p: num(g('nf-p')), c: num(g('nf-c')), f: num(g('nf-f')) };
+    const per100 = { kcal: num(g('nf-kcal')), p: num(g('nf-p')), c: num(g('nf-c')), f: num(g('nf-f')), ...readExtras('nf') };
     if (!per100.kcal) per100.kcal = Math.round(per100.p * 4 + per100.c * 4 + per100.f * 9);
     const serving = num(g('nf-s')) || null;
     const food = { id: 'custom:' + uid(), name, brand: g('nf-b'), serving, per100,
@@ -671,6 +714,7 @@ function toRow(it, useBase = true) {
   const g = it.grams > 0 ? it.grams : 100;
   const base = useBase ? baseMatch(it.search) : null;
   const per100 = base ? { ...base.per100 } : { kcal: it.kcal / g * 100, p: it.p / g * 100, c: it.c / g * 100, f: it.f / g * 100 };
+  if (!base) for (const k of ['fib', 'sug', 'sat', 'salt']) if (it[k] != null) per100[k] = it[k] / g * 100;
   return { on: true, name: it.name, baseName: base?.name, grams: Math.round(g), per100, src: base ? 'base' : 'ia', confidence: it.confidence };
 }
 
@@ -764,7 +808,7 @@ Object.assign(actions, {
     if (!rows.length) return;
     const toEntry = r => ({ foodId: ph.kind === 'text' ? 'ai' : 'photo', name: r.name,
       brand: r.src === 'base' ? 'Aliment de base' : ph.kind === 'text' ? 'Estimé par IA' : 'Estimé par photo',
-      grams: Math.round(r.grams), per100: Object.fromEntries(Object.entries(r.per100).map(([k, v]) => [k, Math.round(v * 10) / 10])) });
+      grams: Math.round(r.grams), per100: Object.fromEntries(Object.entries(r.per100).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(v * 100) / 100])) });
     if (ph.tpl && ed) {
       ed.items.push(...rows.map(toEntry)); ed.picking = false; openEditor();
       return;
@@ -946,7 +990,7 @@ Object.assign(actions, {
     const i = +el.dataset.i, it = ed.items[i];
     ed.name = document.getElementById('ed-name')?.value ?? ed.name;
     if (it.quick) return openQuick(null, it, { i });
-    openDetail({ id: it.foodId, name: it.name, brand: it.brand, per100: it.per100, serving: it.serving, code: it.code, unit: it.unit, portion: it.portion }, null, it, { i });
+    openDetail({ id: it.foodId, name: it.name, brand: it.brand, per100: per100Of(it), serving: it.serving, code: it.code, unit: it.unit, portion: it.portion }, null, it, { i });
   },
   edDel: el => { ed.name = document.getElementById('ed-name')?.value ?? ed.name; ed.items.splice(+el.dataset.i, 1); refreshSheet(); },
   edCancel: () => backToAdd(),

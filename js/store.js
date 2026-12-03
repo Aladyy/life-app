@@ -1,5 +1,5 @@
 // État de l'app, persistance locale et calculs nutrition.
-import { EXERCISES } from './data.js';
+import { EXERCISES, BASE_FOODS } from './data.js';
 const KEY = 'life.v1';
 
 const defaults = () => ({
@@ -197,21 +197,49 @@ export function targets(p = state.profile, k = null) {
   return { ...base, goal, kcal, p: P, c: C, f: F, fromMacros: P * 4 + C * 4 + F * 9 };
 }
 
-export function entryNut(e) {
-  const r = e.grams / 100, x = e.per100;
-  return { kcal: x.kcal * r, p: x.p * r, c: x.c * r, f: x.f * r };
+// Fibres, sucres, saturés, sel : optionnels (null = inconnu). Les anciennes entrées d'aliments de base
+// sont complétées avec les valeurs actuelles de la base.
+export const EXTRA_KEYS = ['fib', 'sug', 'sat', 'salt'];
+const BASE_BY_ID = new Map(BASE_FOODS.map(f => [f.id, f.per100]));
+export function per100Of(e) {
+  const x = e.per100 || {};
+  if (x.fib == null && String(e.foodId || '').startsWith('base:')) { const b = BASE_BY_ID.get(e.foodId); if (b) return { ...b, ...x, fib: b.fib, sug: b.sug, sat: b.sat, salt: b.salt }; }
+  return x;
 }
+export function nutOf(x, grams) {
+  const r = grams / 100, n = { kcal: x.kcal * r, p: x.p * r, c: x.c * r, f: x.f * r };
+  for (const k of EXTRA_KEYS) n[k] = x[k] != null && Number.isFinite(+x[k]) ? +x[k] * r : null;
+  return n;
+}
+export const entryNut = e => nutOf(per100Of(e), e.grams);
 
+// Totaux ; « missing » = nombre d'aliments sans fibres connues (hors boissons et produits sans glucides)
 export function sumEntries(list) {
-  const t = { kcal: 0, p: 0, c: 0, f: 0 };
-  for (const e of list) { const n = entryNut(e); for (const k in t) t[k] += n[k]; }
+  const t = { kcal: 0, p: 0, c: 0, f: 0, fib: 0, sug: 0, sat: 0, salt: 0, missing: 0 };
+  for (const e of list) {
+    const n = entryNut(e);
+    for (const k of ['kcal', 'p', 'c', 'f']) t[k] += n[k];
+    for (const k of EXTRA_KEYS) if (n[k] != null) t[k] += n[k];
+    if (n.fib == null && n.kcal > 20) t.missing++;
+  }
   return t;
 }
 
 export function dayTotals(k) {
   const d = state.diary[k];
-  if (!d) return { kcal: 0, p: 0, c: 0, f: 0 };
+  if (!d) return sumEntries([]);
   return sumEntries(Object.values(d.meals).flat());
+}
+
+// Repères du jour : fibres = objectif (14 g / 1 000 kcal, entre 25 et 45 g) ;
+// sucres totaux < 100 g (ANSES), saturés < 10 % des kcal (OMS), sel < 5 g (OMS) = plafonds.
+export function microTargets(kcal) {
+  return {
+    fib: Math.round(Math.min(45, Math.max(25, kcal * 14 / 1000))),
+    sug: 100,
+    sat: Math.round(kcal * 0.1 / 9),
+    salt: 5,
+  };
 }
 
 export const hasEntries = k => !!state.diary[k] && Object.values(state.diary[k].meals).some(m => m.length);

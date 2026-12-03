@@ -376,6 +376,36 @@ export const PROGRAMS = [
 
 // Aliments de base — valeurs moyennes pour 100 g (inspirées de la table Ciqual)
 // [nom, kcal, protéines, glucides, lipides, portion g]
+// Fibres, sucres, acides gras saturés et sel pour 100 g (valeurs moyennes Ciqual) : [fib, sug, sat, salt]
+const NUT_EXTRA = {
+  'Riz blanc cuit': [0.4, 0.1, 0.1, 0], 'Riz complet cuit': [1.6, 0.3, 0.3, 0], 'Pâtes cuites': [1.8, 0.6, 0.2, 0],
+  'Pain baguette': [2.7, 2.5, 0.3, 1.3], 'Pain complet': [6.5, 3, 0.6, 1.1], "Flocons d'avoine": [10, 1, 1.3, 0],
+  'Pomme de terre cuite': [1.8, 0.8, 0, 0], 'Patate douce cuite': [3, 6.5, 0, 0.1], 'Quinoa cuit': [2.8, 0.9, 0.2, 0],
+  'Lentilles cuites': [7.9, 0.5, 0.1, 0], 'Pois chiches cuits': [7.6, 1, 0.3, 0],
+  'Blanc de poulet cuit': [0, 0, 1, 0.2], 'Blanc de dinde cuit': [0, 0, 0.5, 0.2], 'Steak haché 5% cuit': [0, 0, 3, 0.2],
+  'Saumon cru': [0, 0, 2.5, 0.1], 'Cabillaud cuit': [0, 0, 0.2, 0.3], 'Thon au naturel (conserve)': [0, 0, 0.3, 0.8],
+  'Œuf entier': [0, 0.4, 2.7, 0.35], "Blanc d'œuf": [0, 0.7, 0, 0.4], 'Jambon blanc': [0, 0.8, 1.2, 1.8], 'Tofu ferme': [1, 0.5, 1, 0],
+  'Lait demi-écrémé': [0, 4.8, 1, 0.1], 'Yaourt nature': [0, 4.7, 2, 0.1], 'Skyr nature': [0, 4, 0.1, 0.1],
+  'Fromage blanc 0%': [0, 4, 0.1, 0.1], 'Emmental': [0, 0, 18, 0.7], 'Mozzarella': [0, 1, 13, 0.5],
+  'Beurre': [0, 0.6, 54, 0], "Huile d'olive": [0, 0, 14, 0],
+  'Banane': [2.6, 15, 0.1, 0], 'Pomme': [2.4, 10, 0, 0], 'Orange': [2.4, 9, 0, 0], 'Fraises': [2, 5, 0, 0], 'Myrtilles': [2.4, 10, 0, 0],
+  'Avocat': [6.7, 0.7, 2.1, 0], 'Brocoli cuit': [3.3, 1.4, 0.1, 0.1], 'Haricots verts cuits': [3.2, 1.5, 0, 0],
+  'Carotte': [2.8, 4.7, 0, 0.1], 'Tomate': [1.2, 2.6, 0, 0], 'Salade verte': [1.3, 0.8, 0, 0], 'Courgette cuite': [1.2, 1.7, 0.1, 0],
+  'Amandes': [12.5, 4.4, 4, 0], 'Noix': [6.7, 2.6, 6, 0], 'Beurre de cacahuète': [6, 7, 10, 0.5], 'Chocolat noir 70%': [11, 28, 25, 0],
+  'Miel': [0, 80, 0, 0], 'Sucre': [0, 100, 0, 0], 'Whey protéine': [0, 5, 2.5, 0.4], "Jus d'orange": [0.2, 9, 0, 0],
+  'Café noir': [0, 0, 0, 0], 'Bière': [0, 0.3, 0, 0], 'Vin rouge': [0, 0.6, 0, 0], 'Pizza margherita': [2, 3.5, 4.5, 1.3], 'Frites': [3.5, 0.4, 1.5, 0.6],
+  'Lait entier': [0, 4.7, 2.3, 0.1], 'Lait écrémé': [0, 4.9, 0.1, 0.1], "Boisson à l'amande (sans sucre)": [0.4, 0.1, 0.1, 0.1],
+  'Expresso': [0, 0, 0, 0], 'Thé (sans sucre)': [0, 0, 0, 0], 'Soda type cola': [0, 10.6, 0, 0], 'Soda zéro': [0, 0, 0, 0],
+  'Jus de pomme': [0.1, 10, 0, 0], 'Vin blanc': [0, 0.6, 0, 0], 'Boisson isotonique': [0, 6.4, 0, 0.3], 'Œuf dur': [0, 1, 2.8, 0.35],
+  'Tranche de pain de mie': [3.5, 5, 0.6, 1.1],
+  'Riz blanc long grain cru (sec)': [1.3, 0.2, 0.2, 0], 'Riz basmati cru (sec)': [1.3, 0.2, 0.2, 0], 'Riz thaï / jasmin cru (sec)': [1.4, 0.1, 0.2, 0],
+  'Riz complet cru (sec)': [3.5, 0.8, 0.6, 0], 'Pâtes crues (sèches)': [3, 3, 0.3, 0], 'Pâtes complètes crues (sèches)': [8, 3, 0.5, 0],
+  'Semoule de blé / couscous cru (sec)': [3.5, 1, 0.2, 0], 'Boulgour cru (sec)': [8, 0.4, 0.2, 0], 'Quinoa cru (sec)': [7, 2, 0.7, 0],
+  'Lentilles crues (sèches)': [11, 1.5, 0.2, 0], 'Pois chiches crus (secs)': [15, 2.6, 0.6, 0],
+  'Pomme de terre crue': [1.8, 0.8, 0, 0], 'Patate douce crue': [3, 4.2, 0, 0.1],
+  'Blanc de poulet cru': [0, 0, 0.4, 0.2], 'Blanc de dinde cru': [0, 0, 0.3, 0.2], 'Steak haché 5% cru': [0, 0, 2.2, 0.2], 'Cabillaud cru': [0, 0, 0.1, 0.3],
+};
+const withExtra = (name, x) => { const e = NUT_EXTRA[name]; return e ? { ...x, fib: e[0], sug: e[1], sat: e[2], salt: e[3] } : x; };
 export const BASE_FOODS = [
   ['Riz blanc cuit', 130, 2.7, 28, 0.3, 150],
   ['Riz complet cuit', 123, 2.7, 25.6, 1, 150],
@@ -463,7 +493,7 @@ export const BASE_FOODS = [
   ['Steak haché 5% cru', 125, 21, 0, 5, 100],
   ['Cabillaud cru', 80, 18, 0, 0.7, 150],
 ].map(([name, kcal, p, c, f, serving], i) => ({
-  id: 'base:' + i, name, brand: 'Aliment de base', serving, per100: { kcal, p, c, f }, ...(baseExtra()[name] || {}),
+  id: 'base:' + i, name, brand: 'Aliment de base', serving, per100: withExtra(name, { kcal, p, c, f }), ...(baseExtra()[name] || {}),
 }));
 
 // unité (ml pour les boissons, 1 ml compté comme 1 g) et nom de la portion

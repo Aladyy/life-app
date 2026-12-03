@@ -321,6 +321,28 @@ i.gym { background: var(--text); border-radius: 2px; }
 .macro.c .bar > i { background: var(--carb); }
 .macro.f .bar > i { background: var(--fat); }
 .macro .of { font-size: 12px; color: var(--muted); margin-top: 4px; }
+/* fibres / sucres / saturés / sel */
+.micros-box { margin-top: 16px; border-top: var(--stroke) solid var(--border); padding-top: 12px; }
+.micros-box summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 650; }
+.micros-box summary::-webkit-details-marker { display: none; }
+.micros-box summary::after { content: '›'; font-size: 18px; line-height: 1; color: var(--muted); transition: transform .2s; }
+.micros-box[open] summary::after { transform: rotate(90deg); }
+.micros { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 16px; margin-top: 12px; }
+.micro .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.micro .lbl b { color: var(--text); font-weight: 650; }
+.micro .lbl small { color: var(--muted); font-weight: 500; }
+.micro .bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.micro .bar i { display: block; height: 100%; border-radius: inherit; background: var(--muted); }
+.micro:first-child .bar i { background: var(--good); }
+.micro.near .bar i { background: var(--warn); }
+.micro.over .bar i { background: var(--danger); }
+.micro.over .lbl b { color: var(--danger); }
+.micro.done .lbl b { color: var(--good); }
+.micro-line { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 10px; justify-content: center; }
+.micro-line b { color: var(--text); font-weight: 650; }
+.more-nut summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
+.more-nut .form-grid { margin-top: 8px; }
+
 
 /* ---------- Water ---------- */
 .water { display: flex; align-items: center; gap: 14px; }

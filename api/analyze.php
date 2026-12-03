@@ -19,6 +19,7 @@ const PHOTO_MAX_BYTES = 1_500_000;   // image déjà réduite côté téléphone
 
 const COMMON_RULES = <<<TXT
 - Donne des valeurs nutritionnelles cohérentes avec les tables usuelles (Ciqual, USDA) ou l'étiquette du produit.
+- En plus des macros, donne pour la même portion : fibres, sucres (totaux), acides gras saturés et sel, en grammes.
 - « search » : 2 à 4 mots en français pour retrouver l'aliment générique dans une base (ex. « riz blanc cuit »).
 - « confidence » : haute si l'aliment et la quantité sont évidents ou vérifiés, basse si c'est une supposition.
 - « note » : une phrase courte en français (ce qui est incertain, d'où viennent les valeurs). Chaîne vide si rien à signaler.
@@ -108,9 +109,13 @@ function itemsSchema(): array
                         'protein' => $num,
                         'carbs' => $num,
                         'fat' => $num,
+                        'fiber' => $num,
+                        'sugars' => $num,
+                        'sat_fat' => $num,
+                        'salt' => $num,
                         'confidence' => ['type' => 'string', 'enum' => ['haute', 'moyenne', 'basse']],
                     ],
-                    'required' => ['name', 'search', 'grams', 'kcal', 'protein', 'carbs', 'fat', 'confidence'],
+                    'required' => ['name', 'search', 'grams', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugars', 'sat_fat', 'salt', 'confidence'],
                     'additionalProperties' => false,
                 ],
             ],
@@ -191,6 +196,10 @@ function sendItems(array $json, int $limit, int $used): void
             'p' => $clean($it['protein'] ?? 0, 500),
             'c' => $clean($it['carbs'] ?? 0, 800),
             'f' => $clean($it['fat'] ?? 0, 400),
+            'fib' => isset($it['fiber']) ? $clean($it['fiber'], 200) : null,
+            'sug' => isset($it['sugars']) ? $clean($it['sugars'], 800) : null,
+            'sat' => isset($it['sat_fat']) ? $clean($it['sat_fat'], 300) : null,
+            'salt' => isset($it['salt']) ? $clean($it['salt'], 60) : null,
             'confidence' => in_array($it['confidence'] ?? '', ['haute', 'moyenne', 'basse'], true) ? $it['confidence'] : 'moyenne',
         ];
     }
