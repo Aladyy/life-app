@@ -1,4 +1,5 @@
 // État de l'app, persistance locale et calculs nutrition.
+import { EXERCISES } from './data.js';
 const KEY = 'life.v1';
 
 const defaults = () => ({
@@ -136,23 +137,47 @@ export function stepsKcal(k, p = state.profile) {
 }
 export const fromSteps = () => state.settings.healthFrom !== 'kcal';
 
+// Kcal estimées des séances notées dans Sport (hors séances importées de Santé, déjà comptées) :
+// coût net = (MET − 1) × poids × durée ; MET ≈ 4,5 en muscu (repos compris), 7 en cardio.
+const CARDIO = new Set(EXERCISES.filter(e => e.m === 'Cardio').map(e => e.id));
+export function trainingKcal(k, p = state.profile) {
+  const [y, m, d] = k.split('-').map(Number);
+  const t0 = new Date(y, m - 1, d).getTime(), t1 = t0 + 864e5;
+  const list = [];
+  for (const s of state.sessions || []) {
+    if (s.src === 'sante' || !(s.start >= t0 && s.start < t1) || !s.end) continue;
+    const min = Math.min(150, (s.end - s.start) / 6e4);
+    if (min < 5) continue;
+    const items = s.items || [];
+    const cardio = items.length && items.filter(i => CARDIO.has(i.exId)).length * 2 > items.length;
+    const kcal = Math.round(((cardio ? 7 : 4.5) - 1) * (+p.weight || 70) * min / 60);
+    list.push({ name: s.name || 'Séance', min: Math.round(min), kcal });
+  }
+  return { list, total: list.reduce((a, x) => a + x.kcal, 0) };
+}
+
+
 // k = jour 'YYYY-MM-DD' : si Apple Santé a envoyé la dépense active de ce jour, elle devient un bonus visible.
 //  - mode auto : base = métabolisme × 1,2 (sédentaire) ± objectif, + bonus activité (au lieu du niveau d'activité estimé)
 //  - objectif fixé à la main ou mode « mes grammes » : base = ton plan, + bonus activité (ajouté aux glucides)
 // Retour : kcal = total du jour (base + bonus), goal = base, bonus = kcal actives ajoutées.
 export function targets(p = state.profile, k = null) {
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'f' ? -161 : 5);
-  const hd = k && state.settings.healthBonus !== false ? healthDay(k) : null;
-  const active = !hd ? null
-    : fromSteps() ? (stepsKcal(k, p)?.total ?? null)
-    : Number.isFinite(+hd.kcal) ? Math.max(0, Math.round(+hd.kcal)) : null;
+  const on = k && state.settings.health && state.settings.healthBonus !== false;
+  const hd = on ? healthDay(k) : null;
+  let steps = 0, train = 0, active = null;
+  if (on && fromSteps()) {
+    steps = hd ? stepsKcal(k, p)?.total ?? 0 : 0;
+    train = trainingKcal(k, p).total;
+    if (hd || train) active = steps + train;
+  } else if (hd && Number.isFinite(+hd.kcal)) active = steps = Math.max(0, Math.round(+hd.kcal));
   const bonus = active ?? 0;
   const tdee = active !== null ? bmr * SEDENTARY + active : bmr * p.activity;
   // 1 kg de masse corporelle ≈ 7 700 kcal -> 1 100 kcal/jour pour 1 kg/semaine
   const rate = +p.rate || (p.goal === 'gain' ? 0.25 : 0.5);
   const adj = p.goal === 'lose' ? -rate * 1100 : p.goal === 'gain' ? rate * 1100 : 0;
   const autoBase = bmr * (active !== null ? SEDENTARY : p.activity) + adj;
-  const base = { bmr: Math.round(bmr), tdee: Math.round(tdee), active, bonus };
+  const base = { bmr: Math.round(bmr), tdee: Math.round(tdee), active, bonus, steps, train };
 
   // Mode « mes grammes » : les macros d'un plan diet, saisies telles quelles (le bonus activité va aux glucides)
   if (p.macroMode === 'grams') {

@@ -1,5 +1,5 @@
 // Journal alimentaire : résumé du jour, repas, eau, ajout d'aliments.
-import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay, stepsKcal, fromSteps } from '../store.js';
+import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay, stepsKcal, fromSteps, trainingKcal } from '../store.js';
 import { MEALS, BASE_FOODS, plural } from '../data.js';
 import { icon } from '../icons.js';
 import { mascotEmpty } from '../mascot.js';
@@ -29,14 +29,15 @@ function dayLabel(k) {
 const defaultMeal = () => { const h = new Date().getHours(); return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 18 ? 'snack' : 'dinner'; };
 
 // Anneau : jaune = mangé ; arc orange en fin d'anneau = kcal gagnées grâce à l'activité (Apple Santé)
-function ring(val, goal, bonus = 0) {
+function ring(val, goal, steps = 0, train = 0) {
   const R = 58, C = 2 * Math.PI * R, pct = goal ? Math.min(val / goal, 1) : 0;
   const left = goal - val;
-  const b = goal && bonus > 0 ? Math.min(bonus / goal, 1) : 0;
-  const gap = b ? 4 : 0;   // petit espace entre le reste et la zone « activité »
-  const bonusArc = b ? `<circle class="bonus" cx="70" cy="70" r="${R}" stroke-dasharray="${Math.max(0, b * C - gap).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-(1 - b) * C - gap / 2).toFixed(1)}"/>` : '';
+  // arcs en fin d'anneau : orange = pas, violet = séances (ce que l'activité te laisse manger en plus)
+  const arc = (cls, from, len) => len > 0 ? `<circle class="${cls}" cx="70" cy="70" r="${R}" stroke-dasharray="${Math.max(0, len * C - 4).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-from * C - 2).toFixed(1)}"/>` : '';
+  const bt = goal ? Math.min(train / goal, 1) : 0, bs = goal ? Math.min(steps / goal, 1 - bt) : 0;
+  const arcs = arc('bonus', 1 - bt - bs, bs) + arc('train', 1 - bt, bt);
   return `<div class="ring ${left < 0 ? 'over' : ''}">
-    <svg viewBox="0 0 140 140"><circle class="track" cx="70" cy="70" r="${R}"/>${bonusArc}<circle class="val" cx="70" cy="70" r="${R}" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}"/></svg>
+    <svg viewBox="0 0 140 140"><circle class="track" cx="70" cy="70" r="${R}"/>${arcs}<circle class="val" cx="70" cy="70" r="${R}" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}"/></svg>
     <div class="center"><b class="tnum">${fr0(Math.abs(left))}</b><span>${left < 0 ? 'kcal en trop' : 'kcal restantes'}</span></div></div>`;
 }
 
@@ -50,16 +51,24 @@ function activityCard(t) {
   if (!state.settings.health) return '';
   const hd = healthDay(cur);
   const at = hd?.at ? new Date(hd.at * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-  const sk = hd && fromSteps() ? stepsKcal(cur) : null;
-  const kcalShown = sk ? sk.total : hd?.kcal || 0;
-  const how = sk ? `Calculé depuis tes pas (≈ ${fr(sk.km)} km)${sk.extra ? ` + ${fr0(sk.extra)} kcal de séances` : ''}.` : 'Énergie active envoyée par Santé.';
+  const steps = fromSteps();
+  const sk = hd && steps ? stepsKcal(cur) : null;
+  const tr = steps ? trainingKcal(cur) : { list: [], total: 0 };
+  const off = state.settings.healthBonus === false;
+  const dot = c => `<i class="legend" style="background:var(--${c})"></i>`;
+  const lines = [];
+  if (hd) lines.push(sk ? `${dot('fat')}Pas : ≈ ${fr(sk.km)} km → <b>${fr0(sk.total)} kcal</b>${sk.extra ? ` (dont ${fr0(sk.extra)} de séances Santé)` : ''}` : `${dot('fat')}Énergie active Santé : <b>${fr0(hd.kcal || 0)} kcal</b>`);
+  for (const x of tr.list) lines.push(`${dot('train')}${esc(x.name)} · ${x.min} min → <b>≈ ${fr0(x.kcal)} kcal</b>`);
+  if (!hd && !tr.list.length) return `<div class="card activity"><div class="ico">${icon('steps')}</div><div class="info">
+      <div class="t"><b>Activité</b><span class="muted small">Pas encore de données</span></div>
+      <p class="muted small">Ton objectif utilise ton niveau d'activité du profil en attendant l'envoi du Raccourci ou ta première séance du jour.</p></div></div>`;
   return `<div class="card activity">
     <div class="ico">${icon('steps')}</div>
     <div class="info">
-      <div class="t"><b>Activité</b><span class="muted small">${hd ? `Apple Santé${at ? ' · ' + at : ''}` : 'Pas encore de données'}</span></div>
-      ${hd ? `<div class="act-kpis"><span><b class="tnum">${fr0(hd.steps || 0)}</b> pas</span><span>${icon('flame')}<b class="tnum">${fr0(kcalShown)}</b> kcal</span></div>
-        <p class="muted small">${how} ${t.active !== null ? `Ajoutées à ton objectif : <b>+${fr0(t.bonus)} kcal</b> à manger aujourd'hui (arc orange).` : 'Bonus activité désactivé dans Profil : ton objectif ne bouge pas.'}</p>`
-      : `<p class="muted small">Ton objectif utilise ton niveau d'activité du profil en attendant l'envoi du Raccourci.</p>`}
+      <div class="t"><b>Activité</b><span class="muted small">${hd ? `Apple Santé${at ? ' · ' + at : ''}` : 'Séances du jour'}</span></div>
+      <div class="act-kpis">${hd ? `<span><b class="tnum">${fr0(hd.steps || 0)}</b> pas</span>` : ''}${tr.total ? `<span class="train">${icon('dumbbell')}<b class="tnum">${fr0(tr.total)}</b> kcal séances</span>` : ''}</div>
+      <p class="muted small">${lines.join('<br>')}</p>
+      <p class="muted small" style="margin-top:4px">${off ? 'Bonus activité désactivé dans Profil : ton objectif ne bouge pas.' : `Ajoutées à ton objectif : <b>+${fr0(t.bonus)} kcal</b> (arcs ${t.train ? 'orange et violet' : 'orange'} de l'anneau).`}</p>
     </div></div>`;
 }
 
@@ -85,10 +94,11 @@ export function journalView() {
       ${cur === dk() && state.settings.onboarded && checkInDue() ? checkInCard() : ''}
       <div class="card">
         <div class="summary">
-          ${ring(tot.kcal, t.kcal, t.bonus)}
+          ${ring(tot.kcal, t.kcal, t.steps, t.train)}
           <div class="kpis">
             <div class="kpi"><span>Objectif</span><b class="tnum">${fr0(t.goal)}</b></div>
-            ${t.active !== null ? `<div class="kpi bonus"><span>${icon('flame')}Activité</span><b class="tnum">+${fr0(t.bonus)}</b></div>` : ''}
+            ${t.active !== null && (t.steps || !t.train) ? `<div class="kpi bonus"><span>${icon('flame')}${t.train ? 'Pas' : 'Activité'}</span><b class="tnum">+${fr0(t.steps)}</b></div>` : ''}
+            ${t.train ? `<div class="kpi train"><span>${icon('dumbbell')}Sport</span><b class="tnum">+${fr0(t.train)}</b></div>` : ''}
             <div class="kpi"><span>Mangé</span><b class="tnum">${fr0(tot.kcal)}</b></div>
             <div class="kpi"><span>Reste</span><b class="tnum">${fr0(t.kcal - tot.kcal)}</b></div>
           </div>

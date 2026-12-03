@@ -258,8 +258,8 @@ function healthCard() {
     ${state.settings.healthBonus !== false ? `<p class="muted small" style="margin:4px 0 6px">Calculer l'activité depuis :</p>
     <div class="seg" style="margin-bottom:8px">${[['steps', 'Mes pas'], ['kcal', 'Énergie active Santé']].map(([v, l]) => `<button class="${(state.settings.healthFrom === 'kcal' ? 'kcal' : 'steps') === v ? 'on' : ''}" data-act="healthFrom" data-v="${v}">${l}</button>`).join('')}</div>
     <p class="muted small" style="margin-bottom:8px">${state.settings.healthFrom === 'kcal'
-      ? "Utilise le chiffre « Énergie active » envoyé par le Raccourci (attention aux doublons iPhone + montre)."
-      : `Pas × ta foulée (≈ ${fr0(state.profile.height * 0.415)} cm) × ton poids : environ <b>${fr0(state.profile.height * 0.00415 * state.profile.weight * 0.5)} kcal pour 1 000 pas</b>. Les séances Santé sans pas (vélo, natation…) s'ajoutent.`}</p>` : ''}
+      ? "Utilise le chiffre « Énergie active » envoyé par le Raccourci (attention aux doublons iPhone + montre). Il inclut déjà tes séances si tu portes la montre : elles ne sont pas ajoutées en plus."
+      : `Pas × ta foulée (≈ ${fr0(state.profile.height * 0.415)} cm) × ton poids : environ <b>${fr0(state.profile.height * 0.00415 * state.profile.weight * 0.5)} kcal pour 1 000 pas</b>. Les séances Santé sans pas (vélo, natation…) s'ajoutent, et tes séances notées dans Sport aussi (≈ ${fr0(3.5 * state.profile.weight)} kcal par heure de muscu).`}</p>` : ''}
     <p class="muted small" style="margin-bottom:12px">${state.settings.healthBonus === false
       ? "Désactivé : tes pas s'affichent mais ton objectif ne bouge pas (utile si ton plan diet compte déjà ton activité)."
       : state.profile.macroMode === 'grams' || state.profile.kcalOverride

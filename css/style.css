@@ -18,6 +18,7 @@
   --prot: #f0484e;
   --carb: #2f6ff0;
   --fat: #f08a00;
+  --train: #7c4dff;
   --water: #1aa7e0;
   --warn: #ea6a0c;
   --danger: #dc2f2f;
@@ -50,6 +51,8 @@
     --prot: #ff6b6f;
     --carb: #5b92ff;
     --fat: #ffab3d;
+  --train: #a98bff;
+    --train: #a98bff;
     --water: #3cc3f5;
     --warn: #ff9447;
     --danger: #ff6464;
@@ -292,9 +295,15 @@ i.gym { background: var(--text); border-radius: 2px; }
 .ring .track { stroke: var(--surface-2); }
 .ring .val { stroke: var(--accent); transition: stroke-dasharray .4s ease; }
 .ring .bonus { stroke: color-mix(in srgb, var(--fat) 80%, var(--surface)); }
+.ring .train { stroke: color-mix(in srgb, var(--train) 85%, var(--surface)); }
+.activity .act-kpis .train svg { color: var(--train); }
+.activity .legend { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
 .kpi.bonus span { display: inline-flex; align-items: center; gap: 4px; color: var(--fat); font-weight: 700; }
 .kpi.bonus span svg { width: 14px; height: 14px; }
 .kpi.bonus b { color: var(--fat); }
+.kpi.train span { display: inline-flex; align-items: center; gap: 4px; color: var(--train); font-weight: 700; }
+.kpi.train span svg { width: 14px; height: 14px; }
+.kpi.train b { color: var(--train); }
 .ring.over .val { stroke: var(--warn); }
 .ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 .ring .center b { font: 900 30px/1.1 var(--font-display); letter-spacing: -0.03em; }
