@@ -29,10 +29,38 @@ const nOpt = v => { const x = parseFloat(v); return Number.isFinite(x) ? Math.ro
 let ctrl = null;
 
 // Résultats de recherche : nom, marque et kcal estimées (les macros complètes sont chargées au clic).
+// Enseignes françaises : « skyr lidl » cherche les skyrs vendus chez Lidl (toutes marques : Milbona, Envia…),
+// car le nom du magasin n'est souvent pas la marque (Leclerc = Marque Repère, Intermarché = Pâturages…).
+const STORES = [
+  [/(?<=\s)lidl(?=\s)/, ['Lidl']],
+  [/(?<=\s)(e\.?\s?)?leclerc(?=\s)/, ['E.Leclerc', 'Leclerc', 'E. Leclerc']],
+  [/(?<=\s)intermarch[eé](?=\s)/, ['Intermarché', 'Intermarche', 'INTERMARCHE FRANCE']],
+  [/(?<=\s)carrefour( market| city| express)?(?=\s)/, ['Carrefour', 'Carrefour Market', 'Carrefour City']],
+  [/(?<=\s)auchan(?=\s)/, ['Auchan']],
+  [/(?<=\s)(super ?u|hyper ?u|magasins? u|syst[eè]me u)(?=\s)/, ['Magasins U', 'Super U', 'Hyper U', 'Système U']],
+  [/(?<=\s)aldi(?=\s)/, ['Aldi', 'ALDI']],
+  [/(?<=\s)netto(?=\s)/, ['Netto']],
+  [/(?<=\s)casino(?=\s)/, ['Casino', 'Géant Casino']],
+  [/(?<=\s)monoprix(?=\s)/, ['Monoprix']],
+  [/(?<=\s)franprix(?=\s)/, ['Franprix']],
+  [/(?<=\s)picard(?=\s)/, ['Picard']],
+  [/(?<=\s)grand frais(?=\s)/, ['Grand Frais']],
+  [/(?<=\s)biocoop(?=\s)/, ['Biocoop']],
+];
+const escQ = v => `"${v.replace(/"/g, '')}"`;
+export function storeQuery(q) {
+  let text = ' ' + q.toLowerCase() + ' ', names = null;
+  for (const [re, list] of STORES) if (re.test(text)) { names = list; text = text.replace(re, ' '); break; }
+  text = text.replace(/\s+/g, ' ').trim();
+  if (!names || !text) return { q, store: null };
+  return { q: `${text} (${names.map(n => `stores:${escQ(n)}`).join(' OR ')})`, store: names[0] };
+}
+
 export async function searchOFF(q) {
   ctrl?.abort();
   ctrl = new AbortController();
-  const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=fr,en&fields=${SEARCH_FIELDS}`;
+  const sq = storeQuery(q);
+  const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(sq.q)}&page_size=30&langs=fr,en&fields=${SEARCH_FIELDS}`;
   const r = await fetch(url, { signal: ctrl.signal });
   if (!r.ok) throw new Error('search ' + r.status);
   const j = await r.json();

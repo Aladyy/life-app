@@ -4,7 +4,7 @@ import { MEALS, BASE_FOODS, plural } from '../data.js';
 import { icon } from '../icons.js';
 import { mascotEmpty } from '../mascot.js';
 import { actions, refresh, esc, r0, fr, fr0, norm, openSheet, refreshSheet, closeSheet, sheetHead, toast, confirmSheet } from '../ui.js';
-import { searchOFF, fetchProduct, scanBarcode } from '../off.js';
+import { searchOFF, fetchProduct, scanBarcode, storeQuery } from '../off.js';
 import { sync, apiPost } from '../sync.js';
 import { checkInDue, checkInCard } from '../body.js';
 
@@ -330,7 +330,7 @@ function resultsHtml() {
   reg('Aliments de base', uniq(BASE_FOODS.filter(match)));
   if (add.loading) sections.push(`<div class="list-label">Open Food Facts</div><div class="spinner"></div>`);
   else if (add.error) sections.push(`<div class="empty small">Recherche en ligne indisponible (hors connexion ?).</div>`);
-  else if (add.results) reg('Open Food Facts', uniq(add.results));
+  else if (add.results) { const st = storeQuery(add.q.trim()).store; reg(st ? `Open Food Facts · vendus chez ${st.replace('E.Leclerc', 'Leclerc').replace('Magasins U', 'Super U')}` : 'Open Food Facts', uniq(add.results)); }
   if (!sections.length && !add.loading) sections.push(`<div class="empty small">Aucun résultat. Essaie un autre mot ou crée l'aliment.</div>`);
   if (sync.available && add.q.trim().length >= 3) sections.push(`<button class="item ai-row" data-act="aiEstimate">
       <span class="thumb">${icon('sparkle')}</span>
