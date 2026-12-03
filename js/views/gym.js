@@ -635,7 +635,7 @@ Object.assign(actions, {
       <div class="tags" style="margin-bottom:0">${p.routines.map(r => `<span class="tag">${r.name}</span>`).join('')}</div></div>`).join('')}</div>`),
   loadProgram: el => {
     const p = PROGRAMS.find(x => x.id === el.dataset.id);
-    for (const r of p.routines) state.routines.push({ id: uid(), name: r.name, items: r.items.map(([exId, sets, reps]) => ({ exId, sets, reps: String(reps), lastFail: false, kg: null, rest: exById(exId).t === 'w' && sets >= 4 && reps <= 6 ? 150 : state.settings.rest })) });
+    for (const r of p.routines) state.routines.push({ id: uid(), name: r.name, items: r.items.map(([exId, sets, reps]) => ({ exId, sets, reps: String(reps), lastFail: false, kg: null, rest: p.rest || (exById(exId).t === 'w' && sets >= 4 && reps <= 6 ? 150 : state.settings.rest) })) });
     save(); closeSheet(); refresh(); toast(`${p.name} ajouté`, 'check');
   },
 });
