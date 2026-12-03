@@ -4,18 +4,19 @@ import { EXERCISES, PROGRAMS, MUSCLES, EX_KEYWORDS } from '../data.js';
 import { MEDIA, MEDIA_BASE } from '../exmedia.js';
 import { icon } from '../icons.js';
 import { mascotImg, mascotEmpty } from '../mascot.js';
+import { openFocus, focusTick, focusOpen, closeFocus } from './focus.js';
 import { actions, refresh, esc, fr, fr0, norm, relDay, dur, openSheet, refreshSheet, closeSheet, sheetHead, confirmSheet, toast } from '../ui.js';
 
 // ---------- Logique ----------
 const EX_MAP = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const exById = id => EX_MAP[id] || state.exercises.find(e => e.id === id) || { id, n: 'Exercice supprimé', m: 'Autre', t: 'w' };
 const allEx = () => [...state.exercises, ...EXERCISES];
-const COLS = { w: ['kg', 'reps'], bw: ['+kg', 'reps'], time: [null, 'sec'], cardio: ['km', 'min'] };
+export const COLS = { w: ['kg', 'reps'], bw: ['+kg', 'reps'], time: [null, 'sec'], cardio: ['km', 'min'] };
 export const e1rm = (w, r) => (!w || !r) ? 0 : r === 1 ? w : w * (1 + r / 30);
 
 // Types de série : n = normale, wu = échauffement, fail = jusqu'à l'échec (max de reps), drop = dégressive
 export const SET_TYPES = ['n', 'wu', 'fail', 'drop'];
-const TYPE_LABEL = { wu: 'échauff.', fail: 'échec', drop: 'dégressive' };
+export const TYPE_LABEL = { wu: 'échauff.', fail: 'échec', drop: 'dégressive' };
 const TYPE_BADGE = { wu: 'É', fail: 'Max', drop: 'D' };
 
 export function fmtSet(ex, s) {
@@ -61,7 +62,7 @@ export function lastSets(exId) {
 }
 // les séries d'échauffement ne comptent ni pour les records ni pour la progression
 export const setScore = (ex, s) => s.type === 'wu' ? 0 : ex.t === 'w' || ex.t === 'bw' ? (ex.t === 'w' ? e1rm(+s.w, +s.r) : (+s.w || 0) * 100 + (+s.r || 0)) : +s.r || 0;
-function bestScore(exId, exclude = null) {
+export function bestScore(exId, exclude = null) {
   const ex = exById(exId); let b = 0;
   for (const s of state.sessions) if (s !== exclude) for (const it of s.items) if (it.exId === exId) for (const st of it.sets) b = Math.max(b, setScore(ex, st));
   return b;
@@ -144,6 +145,7 @@ function sessionView() {
     </div>
     <button class="btn primary" data-act="finishSession">Terminer</button>
   </div>
+  ${a.items.length ? `<button class="btn block focus-cta" data-act="focusOpen">${icon('play')} Mode séance plein écran</button>` : ''}
   <div class="stack" style="max-width:720px;margin:0 auto">
     ${a.items.map((it, i) => exCard(it, i)).join('')}
     <button class="btn block" data-act="addExToSession">${icon('plus')} Ajouter un exercice</button>
@@ -209,7 +211,7 @@ export const defaults = () => ({
   lastFail: state.settings.defFail ?? true,
 });
 
-function newItem(exId, sets = 3, reps = '', rest = null, { lastFail = false, kg = null } = {}) {
+export function newItem(exId, sets = 3, reps = '', rest = null, { lastFail = false, kg = null } = {}) {
   const ex = exById(exId);
   const prev = lastSets(exId).filter(s => s.type !== 'wu');
   const range = parseRange(reps);
@@ -236,6 +238,8 @@ function start(name, routineId, items) {
   save();
   if (location.hash !== '#sport') location.hash = '#sport'; else refresh();
   window.scrollTo(0, 0);
+  // sur téléphone, la séance démarre directement en mode plein écran
+  if (items.length && matchMedia('(max-width: 760px)').matches) openFocus(0);
 }
 
 Object.assign(actions, {
@@ -245,7 +249,7 @@ Object.assign(actions, {
   },
   startEmpty: () => start('Séance libre', null, []),
   sName: el => { state.active.name = el.value.trim() || 'Séance'; save(); },
-  setVal: el => { const s = state.active.items[+el.dataset.i].sets[+el.dataset.j]; s[el.dataset.k] = el.value.replace(',', '.').trim(); save(); },
+  setVal: el => { const s = state.active.items[+el.dataset.i].sets[+el.dataset.j]; s[el.dataset.k] = el.value.replace(',', '.').trim(); if (el.dataset.k === 'w') s.wEdit = true; save(); },
   toggleSet: el => {
     const a = state.active, it = a.items[+el.dataset.i], s = it.sets[+el.dataset.j], ex = exById(it.exId);
     // récupère aussi les valeurs encore en cours de saisie
@@ -255,16 +259,7 @@ Object.assign(actions, {
       if (s.w === '' && COLS[ex.t][0] && ex.t !== 'bw' && ex.t !== 'cardio') s.w = row.querySelector('[data-k=w]')?.placeholder || '';
       // reps vides : on reprend le placeholder seulement si c'est un nombre (pas « 8-12 » ni « max »)
       if (s.r === '') { const ph = row.querySelector('[data-k=r]')?.placeholder || ''; if (/^\d+([.,]\d+)?$/.test(ph)) s.r = ph; }
-      if (!num(s.r)) return toast(s.type === 'fail' ? 'Indique combien de reps tu as réussi' : `Indique ${COLS[ex.t][1] === 'reps' ? 'le nombre de répétitions' : 'la durée'}`);
-      s.done = true;
-      // recopie la charge sur les séries suivantes encore vides
-      if (s.type !== 'wu') for (const nx of it.sets.slice(+el.dataset.j + 1)) if (!nx.done && nx.w === '' && s.w !== '' && nx.type !== 'wu') nx.w = s.w;
-      const score = setScore(ex, s);
-      const hist = bestScore(it.exId);
-      const inSession = Math.max(0, ...it.sets.filter(x => x !== s && x.done).map(x => setScore(ex, x)));
-      s.pr = hist > 0 && score > hist && score > inSession;
-      if (s.pr) toast(`Nouveau record · ${ex.n} ${fmtSet(ex, s)}`, 'trophy');
-      startRest(it.rest || state.settings.rest);
+      if (!completeSet(+el.dataset.i, +el.dataset.j)) return;
     } else {
       s.done = false; s.pr = false;
     }
@@ -310,7 +305,7 @@ Object.assign(actions, {
     save(); closeSheet(); refresh(); setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 50); }),
   cancelSession: async () => {
     if (!await confirmSheet({ title: 'Abandonner la séance ?', text: 'Rien ne sera enregistré.', ok: 'Abandonner', danger: true })) return;
-    state.active = null; save(); hideRest(); refresh();
+    closeFocus(); state.active = null; save(); hideRest(); refresh();
   },
   finishSession: async () => {
     const a = state.active;
@@ -323,10 +318,40 @@ Object.assign(actions, {
     if (undone && !await confirmSheet({ title: 'Terminer la séance ?', text: `${undone} série(s) non validée(s) seront ignorée(s).`, ok: 'Terminer' })) return;
     const s = { id: a.id, name: a.name, routineId: a.routineId, start: a.start, end: Date.now(), items };
     state.sessions.push(s);
-    state.active = null; save(); hideRest(); refresh();
+    closeFocus(); state.active = null; save(); hideRest(); refresh();
     showSession(s, true);
   },
 });
+
+// Valide une série (vue liste ou mode séance) : records, recopie de la charge, repos. false si incomplet.
+export function completeSet(i, j) {
+  const it = state.active.items[i], s = it.sets[j], ex = exById(it.exId);
+  if (!num(s.r)) { toast(s.type === 'fail' ? 'Indique combien de reps tu as réussi' : `Indique ${COLS[ex.t][1] === 'reps' ? 'le nombre de répétitions' : 'la durée'}`); return false; }
+  s.done = true;
+  // recopie la charge sur les séries suivantes vides ou pré-remplies (pas celles modifiées à la main)
+  if (s.type !== 'wu' && s.w !== '') for (const nx of it.sets.slice(j + 1)) if (!nx.done && !nx.wEdit && nx.type !== 'wu') nx.w = s.w;
+  const score = setScore(ex, s);
+  const hist = bestScore(it.exId);
+  const inSession = Math.max(0, ...it.sets.filter(x => x !== s && x.done).map(x => setScore(ex, x)));
+  s.pr = hist > 0 && score > hist && score > inSession;
+  if (s.pr && !focusOpen()) toast(`Nouveau record · ${ex.n} ${fmtSet(ex, s)}`, 'trophy');
+  const last = state.active.items.every(x => x.sets.every(y => y.done));
+  if (!last) startRest(it.rest || state.settings.rest);
+  return true;
+}
+
+// Valeurs proposées pour une série vide (comme les indications grisées de la vue liste)
+export function setDefaults(it, j) {
+  const ex = exById(it.exId), s = it.sets[j], prev = lastSets(it.exId);
+  const wu = s.type === 'wu';
+  const same = prev.filter(x => (x.type === 'wu') === wu);
+  const k = it.sets.slice(0, j).filter(x => (x.type === 'wu') === wu).length;
+  const pp = same[k] || same.at(-1);
+  const range = parseRange(it.target);
+  const w = s.w !== '' ? s.w : (pp?.w ?? '');
+  const r = s.r !== '' ? s.r : s.type === 'fail' ? '' : (pp?.r ?? (range.lo || it.target || ''));
+  return { w, r, prev: same[k] || null };
+}
 
 // ---------- Minuteur de repos ----------
 let audioCtx = null;
@@ -342,7 +367,8 @@ function beep() {
     });
   } catch {}
 }
-function startRest(sec) {
+export { beep };
+export function startRest(sec) {
   try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
   state.active.rest = { end: Date.now() + sec * 1000, total: sec };
   buildRest();
@@ -363,7 +389,7 @@ function tickRest() {
   if (left <= 0) {
     state.active.rest = null; save(); hideRest();
     beep(); navigator.vibrate?.([200, 100, 200]);
-    toast('Repos terminé, série suivante !', 'bolt');
+    if (focusOpen()) focusTick(true); else toast('Repos terminé, série suivante !', 'bolt');
     return;
   }
   el.querySelector('[data-rest-t]').textContent = dur(left + 999);
@@ -376,6 +402,7 @@ Object.assign(actions, {
 
 export function gymTick() {
   document.querySelectorAll('[data-elapsed]').forEach(e => { e.textContent = dur(Date.now() - +e.dataset.elapsed); });
+  focusTick();
   if (state.active?.rest) tickRest(); else if (!document.getElementById('rest').classList.contains('hidden')) hideRest();
 }
 
