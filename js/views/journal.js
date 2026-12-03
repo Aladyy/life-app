@@ -303,7 +303,7 @@ function resultsHtml() {
     return sections.join('');
   }
   const words = q.split(/\s+/);
-  const match = f => { const s = norm(f.name + ' ' + (f.brand || '')); return words.every(w => s.includes(w) || (w.length > 3 && s.includes(w.replace(/e?s$/, '')))); };  // pluriel toléré (« crus » trouve « cru »)
+  const match = f => { const s = norm(f.name + ' ' + (f.brand || '')); return words.every(w => s.includes(w) || (w.length > 3 && s.includes(w.replace(/s$/, '')))); };  // pluriel toléré (« crus » trouve « cru »)
   const seen = new Set();
   const uniq = l => l.filter(f => !seen.has(f.id) && seen.add(f.id));
   reg('Mes aliments', uniq([...state.foods.custom, ...state.foods.recent].filter(match)));
