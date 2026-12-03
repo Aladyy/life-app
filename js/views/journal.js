@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { mascotEmpty } from '../mascot.js';
 import { actions, refresh, esc, r0, fr, fr0, norm, openSheet, refreshSheet, closeSheet, sheetHead, toast, confirmSheet } from '../ui.js';
 import { searchOFF, fetchProduct, scanBarcode, storeQuery } from '../off.js';
+import { loadCiqual, searchCiqual, ciqualReady } from '../ciqual.js';
 import { sync, apiPost } from '../sync.js';
 import { checkInDue, checkInCard } from '../body.js';
 
@@ -271,7 +272,9 @@ function calendarHtml() {
 let add = { meal: 'lunch', q: '', results: null, loading: false, error: false };
 let searchT = null;
 
+let showAllCiq = false;
 function openAddFood(meal) {
+  loadCiqual().then(() => { if (add.q.trim()) paintResults(); }).catch(() => {});
   ed = null;   // on sort de l'éditeur de repas s'il était ouvert
   add = { meal: meal || defaultMeal(), q: '', results: null, loading: false, error: false };
   openSheet(addHtml, { onMount: body => { const i = body.querySelector('#food-q'); if (matchMedia('(min-width:700px)').matches) i?.focus(); } });
@@ -328,6 +331,11 @@ function resultsHtml() {
   const uniq = l => l.filter(f => !seen.has(f.id) && seen.add(f.id));
   reg('Mes aliments', uniq([...state.foods.custom, ...state.foods.recent].filter(match)));
   reg('Aliments de base', uniq(BASE_FOODS.filter(match)));
+  // table Ciqual (Anses) : aliments génériques, sauf si on cherche un magasin
+  if (!storeQuery(add.q.trim()).store) {
+    if (ciqualReady()) reg('Ciqual · table de l’Anses', uniq(searchCiqual(add.q.trim(), showAllCiq ? 80 : 12)));
+    if (ciqualReady() && !showAllCiq && searchCiqual(add.q.trim(), 13).length > 12) sections.push(`<button class="link-btn more-ciq" data-act="moreCiqual">Voir plus d'aliments Ciqual</button>`);
+  }
   if (add.loading) sections.push(`<div class="list-label">Open Food Facts</div><div class="spinner"></div>`);
   else if (add.error) sections.push(`<div class="empty small">Recherche en ligne indisponible (hors connexion ?).</div>`);
   else if (add.results) { const st = storeQuery(add.q.trim()).store; reg(st ? `Open Food Facts · vendus chez ${st.replace('E.Leclerc', 'Leclerc').replace('Magasins U', 'Super U')}` : 'Open Food Facts', uniq(add.results)); }
@@ -341,7 +349,9 @@ function resultsHtml() {
 const paintResults = () => { const el = document.getElementById('food-results'); if (el) el.innerHTML = resultsHtml(); };
 
 Object.assign(actions, {
+  moreCiqual: () => { showAllCiq = true; paintResults(); },
   foodQ: el => {
+    showAllCiq = false;
     add.q = el.value;
     add.results = null; add.error = false;
     clearTimeout(searchT);
