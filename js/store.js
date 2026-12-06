@@ -14,7 +14,7 @@ const defaults = () => ({
     waterGoal: 2500,
   },
   diary: {},            // { 'YYYY-MM-DD': { meals: {breakfast:[],lunch:[],dinner:[],snack:[]}, water: ml } }
-  foods: { recent: [], custom: [] },
+  foods: { recent: [], custom: [], edits: {} },
   savedMeals: [],       // repas enregistrés : [{ id, name, items: [aliment + quantité] }]
   weights: [],          // [{ date, kg }]
   measures: [],
@@ -71,6 +71,15 @@ function load() {
 }
 
 export const state = load();
+
+// Corrections permanentes d'un aliment (portion, valeurs, nom) : appliquées partout où il réapparaît
+// (scan, recherche, récents). { reset: true } = valeurs d'origine rétablies.
+export function withEdit(f) {
+  const e = f && state.foods.edits?.[f.id];
+  if (!e || e.reset) return f;
+  const { t, orig, reset, ...v } = e;
+  return { ...f, ...v, per100: { ...f.per100, ...v.per100 }, edited: true };
+}
 
 // Appelés après chaque modification locale (utilisé par la synchro)
 export const saveHooks = [];

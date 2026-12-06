@@ -111,6 +111,9 @@ export function mergeStates(local, remote) {
   out.savedMeals = byId(local.savedMeals, remote.savedMeals, tomb, remoteNewer);
   out.exercises = byId(local.exercises, remote.exercises, tomb, remoteNewer);
   out.foods = { custom: byId(local.foods?.custom, remote.foods?.custom, tomb, remoteNewer) };
+  // corrections d'aliments : la plus récente gagne, aliment par aliment
+  out.foods.edits = { ...(local.foods?.edits || {}) };
+  for (const [id, e] of Object.entries(remote.foods?.edits || {})) if (!out.foods.edits[id] || (e.t || 0) > (out.foods.edits[id].t || 0)) out.foods.edits[id] = e;
   // aliments récents : ceux de l'appareil le plus récent d'abord
   out.foods.recent = [...new Map([...(newer.foods?.recent || []), ...((newer === remote ? local : remote).foods?.recent || [])].map(f => [f.id, f])).values()].filter(f => !tomb[f.id]).slice(0, 40);
 

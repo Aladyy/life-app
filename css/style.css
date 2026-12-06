@@ -815,3 +815,6 @@ html.focus-open #rest { display: none !important; }
   .fx-ring .val { transition: none; }
 }
 @media (max-height: 680px) { .fx-hero .fx-anim, .fx-noanim { max-height: 22vh; } .fx-val input { font-size: 38px; } .fx-pm { height: 52px; } .fx-go { height: 56px; } }
+
+.fd-edit { align-self: center; font-size: 13px; }
+.fd-edit svg { width: 14px; height: 14px; }

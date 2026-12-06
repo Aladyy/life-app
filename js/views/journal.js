@@ -1,5 +1,5 @@
 // Journal alimentaire : résumé du jour, repas, eau, ajout d'aliments.
-import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay, stepsKcal, fromSteps, trainingKcal, nutOf, microTargets, per100Of } from '../store.js';
+import { state, save, day, dk, addDays, parseDk, targets, dayTotals, entryNut, sumEntries, uid, num, hasEntries, tomb, healthDay, stepsKcal, fromSteps, trainingKcal, nutOf, microTargets, per100Of, withEdit } from '../store.js';
 import { MEALS, BASE_FOODS, plural } from '../data.js';
 import { icon } from '../icons.js';
 import { mascotEmpty } from '../mascot.js';
@@ -312,7 +312,7 @@ function resultsHtml() {
   lastShown = new Map();
   const q = norm(add.q.trim());
   const sections = [];
-  const reg = (title, list) => { if (!list.length) return; list.forEach(f => lastShown.set(f.id, f)); sections.push(`<div class="list-label">${title}</div><div class="list">${list.map(foodRow).join('')}</div>`); };
+  const reg = (title, list) => { if (!list.length) return; list = list.map(withEdit); list.forEach(f => lastShown.set(f.id, f)); sections.push(`<div class="list-label">${title}</div><div class="list">${list.map(foodRow).join('')}</div>`); };
   if (!ed?.picking) {
     const saved = (state.savedMeals || []).filter(sm => !q || norm(sm.name).includes(q));
     const head = `<div class="list-label list-label-row"><span>Mes repas</span><button class="link-btn" data-act="newMeal">${icon('plus')} Créer un repas</button></div>`;
@@ -403,6 +403,7 @@ export const qtyText = e => {
 };
 
 function openDetail(food, meal, entry = null, tpl = undefined) {
+  if (!entry) food = withEdit(food);
   const byPortion = entry ? !!entry.portions && hasPortion(food) : hasPortion(food) && !!food.portion;
   fd = {
     food, meal, entry,
@@ -493,6 +494,7 @@ function detailHtml() {
       ${fd.tpl ? '' : `<div class="seg">${MEALS.map(m => `<button class="${m.id === fd.meal ? 'on' : ''}" data-act="fdMeal" data-m="${m.id}">${m.label.replace('Petit-déjeuner', 'Matin')}</button>`).join('')}</div>`}
       <div id="fd-nut">${nutBig(nutFor(x, fdGramsNow()))}</div>
       <details><summary>Valeurs pour 100 ${unitOf(f)}</summary><table class="nut-table">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></details>
+      <button class="link-btn fd-edit" data-act="feOpen">${icon('edit')} ${f.edited ? 'Aliment corrigé · modifier' : 'Portion ou valeurs fausses ? Modifier l’aliment'}</button>
     </div>
     <div class="sheet-actions">
       ${fd.tpl ? `<button class="btn" data-act="edBack">${icon('left')} Retour</button>` : fd.entry ? `<button class="btn danger" data-act="fdDelete">${icon('trash')} Supprimer</button>` : ''}
@@ -502,7 +504,7 @@ function detailHtml() {
 
 function rememberFood(f) {
   if (f.id?.startsWith('custom:')) return;
-  const { kcalHint, partial, ...clean } = f;
+  const { kcalHint, partial, edited, ...clean } = f;
   const r = state.foods.recent.filter(x => x.id !== clean.id);
   r.unshift(clean);
   state.foods.recent = r.slice(0, 40);
@@ -636,6 +638,77 @@ Object.assign(actions, {
     tomb(qa.entry.id);
     for (const m of Object.values(d.meals)) { const i = m.findIndex(e => e.id === qa.entry.id); if (i >= 0) m.splice(i, 1); }
     save(); closeSheet(); refresh();
+  },
+});
+
+// ---------- Corriger un aliment (définitivement) ----------
+const isCustom = f => String(f.id || '').startsWith('custom:');
+function editFoodHtml() {
+  const f = fd.food, x = f.per100, u = unitOf(f), v = n => n != null && n !== '' ? fr(n).replace(/\u202f/g, '') : '';
+  const fld = (id, label, val, unit, cls = '') => `<label class="field ${cls}"><span>${label}</span><div class="input-unit"><input id="fe-${id}" class="input" inputmode="decimal" value="${val}"><em>${unit}</em></div></label>`;
+  return `${sheetHead('Modifier l’aliment', 'Gardé pour les prochaines fois (scan, recherche)')}
+    <div class="form-grid">
+      <label class="field full"><span>Nom</span><input id="fe-n" class="input" value="${esc(f.name)}"></label>
+      <label class="field full"><span>Marque</span><input id="fe-b" class="input" value="${esc(f.brand || '')}"></label>
+      ${fld('s', 'Poids d’une portion', v(f.serving), u)}
+      <label class="field"><span>Nom de la portion</span><input id="fe-pl" class="input" value="${esc(f.portion || '')}" placeholder="ex. pot, biscuit"></label>
+      <p class="muted small full">Valeurs pour 100 ${u}, comme sur l’étiquette :</p>
+      ${fld('kcal', 'Calories', v(x.kcal), 'kcal')}
+      ${fld('p', 'Protéines', v(x.p), 'g')}
+      ${fld('c', 'Glucides', v(x.c), 'g')}
+      ${fld('f', 'Lipides', v(x.f), 'g')}
+      ${fld('fib', 'Fibres', v(x.fib), 'g')}
+      ${fld('sug', 'dont sucres', v(x.sug), 'g')}
+      ${fld('sat', 'dont saturés', v(x.sat), 'g')}
+      ${fld('salt', 'Sel', v(x.salt), 'g')}
+    </div>
+    ${f.edited ? `<button class="link-btn" data-act="feReset" style="margin-top:12px">${icon('rotate')} Rétablir les valeurs d’origine</button>` : ''}
+    <div class="sheet-actions"><button class="btn" data-act="feBack">Annuler</button><button class="btn primary" data-act="feSave">Enregistrer</button></div>`;
+}
+// applique la correction à la fiche ouverte (et garde la même quantité)
+function feApply(nf) {
+  const grams = fdGramsNow();
+  fd.food = nf;
+  if (!hasPortion(nf)) { fd.mode = 'qty'; fd.grams = Math.round(grams); }
+  else if (fd.mode === 'qty' && !fd.entry && !fd.grams) fd.grams = nf.serving;
+  if (fd.mode === 'portion') fd.grams = fdGramsNow();
+  openSheet(detailHtml);
+}
+Object.assign(actions, {
+  feOpen: () => openSheet(editFoodHtml),
+  feBack: () => openSheet(detailHtml),
+  feSave: () => {
+    const f = fd.food, g = id => document.getElementById('fe-' + id).value.trim();
+    const name = g('n');
+    if (!name) return toast('Donne un nom à l’aliment');
+    const per100 = { kcal: num(g('kcal')), p: num(g('p')), c: num(g('c')), f: num(g('f')) };
+    if (!per100.kcal) per100.kcal = Math.round(per100.p * 4 + per100.c * 4 + per100.f * 9);
+    for (const k of ['fib', 'sug', 'sat', 'salt']) { const s = g(k); per100[k] = s === '' ? null : num(s); }
+    const serving = num(g('s')) || null;
+    const v = { name, brand: g('b'), serving, portion: serving ? (g('pl').toLowerCase().slice(0, 25) || 'portion') : null, per100 };
+    if (isCustom(f)) {
+      const i = state.foods.custom.findIndex(x => x.id === f.id);
+      if (i >= 0) state.foods.custom[i] = { ...state.foods.custom[i], ...v };
+      save(); feApply({ ...f, ...v });
+    } else {
+      const edits = state.foods.edits ||= {};
+      const prev = edits[f.id];
+      const base = prev?.orig || { name: f.name, brand: f.brand || '', serving: f.serving || null, portion: f.portion || null, per100: { ...f.per100 } };
+      edits[f.id] = { ...v, orig: base, t: Date.now() };
+      save(); feApply(withEdit({ ...f, ...base, per100: { ...base.per100 } }));
+    }
+    toast('Aliment corrigé pour les prochaines fois', 'check');
+  },
+  feReset: () => {
+    const f = fd.food, e = state.foods.edits?.[f.id];
+    if (!e) return;
+    state.foods.edits[f.id] = { reset: true, t: Date.now() };
+    const { edited, ...rest } = f;
+    const o = e.orig || {};
+    const back = { ...rest, ...o, per100: { ...(o.per100 || f.per100) } };
+    const r = state.foods.recent.findIndex(x => x.id === f.id);
+    if (r >= 0) state.foods.recent[r] = { ...state.foods.recent[r], ...o, per100: back.per100 };
+    save(); feApply(back); toast('Valeurs d’origine rétablies');
   },
 });
 
