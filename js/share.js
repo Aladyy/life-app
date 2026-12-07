@@ -42,118 +42,172 @@ function stats() {
   return { start, end: today, days, weight, chart, waist, sessions: sess.length, prs, vol, logged };
 }
 
-// ---------- Dessin ----------
-export const C = { bg1: '#0a0a0a', bg2: '#17140a', text: '#fffaeb', muted: '#aaa48e', accent: '#fdd201', card: 'rgba(255,255,255,0.06)', line: 'rgba(253,210,1,0.25)' };
-// logo étoile (même fichier que l'icône de l'app), chargé une fois
-const LOGO = new Image();
-export const logoReady = new Promise(r => { LOGO.onload = LOGO.onerror = r; LOGO.src = 'assets/icon.svg'; });
-const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, system-ui, sans-serif';
+// ---------- Dessin, dans le style de l'app (commun aux images de progression et de séance) ----------
+// aplat jaune, fond crème, cartes blanches à contour noir et ombre décalée pleine, police arrondie
+export const K = { yellow: '#fdd201', cream: '#fffaeb', card: '#ffffff', ink: '#0a0a0a', ink2: 'rgba(10,10,10,0.62)', muted: '#6b6553' };
+const FONT = 'ui-rounded, "SF Pro Rounded", Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+export const setFont = (ctx, w, sz) => { ctx.font = `${w} ${sz}px ${FONT}`; };
+const img = src => { const i = new Image(); const ready = new Promise(r => { i.onload = i.onerror = r; }); i.src = src; return [i, ready]; };
+// logo étoile (même fichier que l'icône de l'app)
+const [LOGO, logoLoad] = img('assets/icon.svg');
+export const logoReady = logoLoad;
+export const MASCOTS = { base: img('assets/mascot.png'), champion: img('assets/mascot-champion.png') };
 
 export function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
-export function text(ctx, s, x, y, size, color, weight = 600, align = 'left') {
-  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(s, x, y);
-}
-// réduit la police jusqu'à ce que le texte tienne dans la largeur disponible
-export function fitText(ctx, s, x, y, size, maxW, color, weight = 700) {
-  let sz = size;
-  do { ctx.font = `${weight} ${sz}px ${FONT}`; sz -= 2; } while (ctx.measureText(s).width > maxW && sz > 20);
-  ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
-}
 export function logo(ctx, x, y, s) {
   if (LOGO.naturalWidth) { ctx.drawImage(LOGO, x, y, s, s); return; }
-  rr(ctx, x, y, s, s, s * 0.22); ctx.fillStyle = C.accent; ctx.fill();
+  rr(ctx, x, y, s, s, s * 0.22); ctx.fillStyle = K.ink; ctx.fill();
 }
-function chartLine(ctx, pts, x, y, w, h) {
-  if (pts.length < 2) return;
+// texte réduit jusqu'à tenir dans la largeur
+export function put(ctx, s, x, y, size, maxW, color, weight = 700, align = 'left') {
+  let sz = size;
+  setFont(ctx, weight, sz);
+  while (ctx.measureText(s).width > maxW && sz > 14) setFont(ctx, weight, --sz);
+  ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
+  return ctx.measureText(s).width;
+}
+// plusieurs morceaux sur une ligne (poids / couleurs différents), même taille
+export function partsWidth(ctx, parts, sz) { return parts.reduce((w, p) => { setFont(ctx, p.w, sz); return w + ctx.measureText(p.t).width; }, 0); }
+export function drawParts(ctx, parts, x, y, sz) {
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  for (const p of parts) { setFont(ctx, p.w, sz); ctx.fillStyle = p.c; ctx.fillText(p.t, x, y); x += ctx.measureText(p.t).width; }
+}
+// carte de l'app : fond blanc, contour noir, ombre décalée pleine
+export function card(ctx, x, y, w, h, r, stroke) {
+  rr(ctx, x, y + stroke * 2, w, h, r); ctx.fillStyle = K.ink; ctx.fill();
+  rr(ctx, x, y, w, h, r); ctx.fillStyle = K.card; ctx.fill();
+  ctx.lineWidth = stroke; ctx.strokeStyle = K.ink; ctx.stroke();
+}
+// icône trophée de l'app (mêmes tracés que l'interface)
+const TROPHY = [...icon('trophy').matchAll(/d="([^"]+)"/g)].map(m => new Path2D(m[1]));
+export function trophy(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24);
+  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = K.ink;
+  TROPHY.forEach(p => ctx.stroke(p)); ctx.restore();
+}
+// mesures communes : story 9:16 (rien d'important dans les ~250 px du haut et du bas, couverts par Instagram) ou post carré
+export const layout = story => story
+  ? { W: 1080, H: 1920, P: 90, top: 250, logo: 84, name: 44, small: 34, yellow: 1000, mascot: 440, big: 300, bigY: 650, l1: 44, l2: 36, figs: 36, figY: 1082, cardY: 1130, cardEnd: 1600, row: 66, rowSz: 36, foot: 1668, footSz: 30, stroke: 5, radius: 48 }
+  : { W: 1080, H: 1080, P: 90, top: 70, logo: 72, name: 40, small: 30, yellow: 560, mascot: 330, big: 210, bigY: 370, l1: 36, l2: 30, figs: 32, figY: 622, cardY: 660, cardEnd: 985, row: 56, rowSz: 30, foot: 1042, footSz: 26, stroke: 4, radius: 40 };
+// fond, en-tête, mascotte sur la limite jaune / crème, chiffre principal ; renvoie le contexte et les mesures
+export function poster(story, { title, sub, big, l1, l2, mascot = 'champion' }) {
+  const L = layout(story), { W, H, P } = L;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = K.cream; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = K.yellow; ctx.fillRect(0, 0, W, L.yellow);
+  logo(ctx, P, L.top, L.logo);
+  const hx = P + L.logo + 24;
+  put(ctx, title, hx, L.top + L.logo * 0.46, L.name, W - P - hx, K.ink, 850);
+  put(ctx, sub, hx, L.top + L.logo * 0.96, L.small, W - P - hx, K.ink2, 600);
+  let mx = W - P;
+  const [M] = MASCOTS[mascot] || MASCOTS.base;
+  if (M.naturalWidth) {
+    const h = L.mascot, w = h * M.naturalWidth / M.naturalHeight;
+    mx = W - P - w + 24;
+    ctx.drawImage(M, mx, L.yellow - h, w, h);
+  }
+  const bw = mx - P - 30;
+  put(ctx, big, P - 8, L.bigY, L.big, bw, K.ink, 900);
+  put(ctx, l1, P, L.bigY + L.l1 * 1.75, L.l1, bw, K.ink, 800);
+  if (l2) put(ctx, l2, P, L.bigY + L.l1 * 1.75 + L.l2 * 1.5, L.l2, bw, K.ink2, 650);
+  return { c, ctx, L };
+}
+// chiffres en ligne(s) séparés par « · », coupés en lignes si besoin ; renvoie la ligne de base de la dernière
+export function figuresLine(ctx, L, items, maxLines = 1) {
+  const W = L.W - 2 * L.P, sep = { t: '  ·  ', w: 700, c: K.muted };
+  const lines = [[]];
+  for (const f of items) {
+    const cand = [...lines.at(-1), ...(lines.at(-1).length ? [sep] : []), { t: f, w: 800, c: K.ink }];
+    if (lines.at(-1).length && partsWidth(ctx, cand, L.figs) > W && lines.length < maxLines) lines.push([{ t: f, w: 800, c: K.ink }]);
+    else lines[lines.length - 1] = cand;
+  }
+  let y = L.figY;
+  lines.forEach((ln, i) => {
+    let sz = L.figs; while (partsWidth(ctx, ln, sz) > W && sz > 16) sz--;
+    drawParts(ctx, ln, L.P, y, sz);
+    if (i < lines.length - 1) y += L.figs * 1.45;
+  });
+  return y;
+}
+// pied : le nom de l'app, sans filet
+export function footer(ctx, L) {
+  logo(ctx, L.P, L.foot - L.footSz * 1.25, L.footSz * 1.6);
+  put(ctx, 'Life', L.P + L.footSz * 1.6 + 14, L.foot, L.footSz * 1.2, 200, K.ink, 900);
+  put(ctx, 'Suivi nutrition & muscu', L.W - L.P, L.foot, L.footSz, 560, K.muted, 600, 'right');
+}
+
+// courbe du poids dans une carte : aire jaune, trait noir, dernier point jaune cerclé de noir
+function chartCard(ctx, L, pts, y, labels) {
+  const { W, P } = L, h = L.cardEnd - y;
+  card(ctx, P, y, W - 2 * P, h, L.radius, L.stroke);
+  const pad = L.W === L.H ? 40 : 56, lab = L.rowSz * 1.6;
+  const x0 = P + pad, x1 = W - P - pad, y0 = y + pad + 20, y1 = y + h - pad - lab;
   let min = Math.min(...pts), max = Math.max(...pts);
   if (max - min < 0.5) { min -= 0.5; max += 0.5; }
-  const px = i => x + w * i / (pts.length - 1), py = v => y + h - (v - min) / (max - min) * h;
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, 'rgba(253,210,1,0.35)'); g.addColorStop(1, 'rgba(253,210,1,0)');
+  const px = i => x0 + (x1 - x0) * i / (pts.length - 1), py = v => y1 - (v - min) / (max - min) * (y1 - y0);
   ctx.beginPath(); pts.forEach((v, i) => i ? ctx.lineTo(px(i), py(v)) : ctx.moveTo(px(i), py(v)));
-  ctx.lineTo(px(pts.length - 1), y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+  ctx.lineTo(x1, y1); ctx.lineTo(x0, y1); ctx.closePath(); ctx.fillStyle = K.yellow; ctx.fill();
   ctx.beginPath(); pts.forEach((v, i) => i ? ctx.lineTo(px(i), py(v)) : ctx.moveTo(px(i), py(v)));
-  ctx.strokeStyle = C.accent; ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(px(pts.length - 1), py(pts.at(-1)), 14, 0, Math.PI * 2); ctx.fillStyle = C.accent; ctx.fill();
+  ctx.strokeStyle = K.ink; ctx.lineWidth = L.stroke + 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.fillStyle = K.ink; ctx.fillRect(x0, y1, x1 - x0, L.stroke - 1);
+  const r = L.stroke * 3;
+  ctx.beginPath(); ctx.arc(px(pts.length - 1), py(pts.at(-1)), r, 0, Math.PI * 2);
+  ctx.fillStyle = K.yellow; ctx.fill(); ctx.lineWidth = L.stroke; ctx.strokeStyle = K.ink; ctx.stroke();
+  put(ctx, labels[0], x0, y + h - pad, L.rowSz * 0.85, (x1 - x0) / 2 - 10, K.muted, 650);
+  put(ctx, labels[1], x1, y + h - pad, L.rowSz * 0.85, (x1 - x0) / 2 - 10, K.ink, 800, 'right');
+}
+// liste « libellé … valeur » dans une carte (quand il n'y a pas de courbe)
+function listCard(ctx, L, rows, y) {
+  const { W, P } = L, pad = L.W === L.H ? 26 : 34, iw = W - 2 * P - 2 * pad;
+  card(ctx, P, y, W - 2 * P, rows.length * L.row + 2 * pad, L.radius, L.stroke);
+  rows.forEach(([v, l], i) => {
+    const base = y + pad + i * L.row + L.row * 0.64;
+    const vw = put(ctx, v, P + pad + iw, base, L.rowSz, iw * 0.45, K.ink, 850, 'right');
+    put(ctx, l.replace(/^./, m => m.toUpperCase()), P + pad, base, L.rowSz, iw - vw - 24, K.ink, 650);
+  });
 }
 
 function tiles(s) {
   const t = [];
-  if (opt.showWaist && s.waist != null) t.push([`${sign(s.waist)} cm`, 'tour de taille']);
-  if (opt.showGym) t.push([String(s.sessions), s.sessions > 1 ? 'séances' : 'séance']);
-  if (opt.showGym && s.prs) t.push([String(s.prs), s.prs > 1 ? 'records battus' : 'record battu']);
+  if (opt.showWaist && s.waist != null) t.push([`${sign(s.waist)} cm`, 'de tour de taille']);
+  if (opt.showGym && s.weight) t.push([String(s.sessions), s.sessions > 1 ? 'séances' : 'séance']);
+  if (opt.showGym && s.prs) t.push([String(s.prs), s.prs > 1 ? 'records' : 'record']);
   if (opt.showGym && s.vol >= 1000) t.push([`${f1(s.vol / 1000)} t`, 'soulevées']);
   t.push([`${s.logged}/${s.days}`, 'jours suivis']);
-  return t.slice(0, 4);
+  return t;
 }
 
 function draw(s) {
-  const story = opt.format === 'story', W = 1080, H = story ? 1920 : 1080, P = 90;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
-  // fond
-  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, C.bg1); bg.addColorStop(1, C.bg2);
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W * 0.85, H * 0.12, 0, W * 0.85, H * 0.12, W * 0.7);
-  glow.addColorStop(0, 'rgba(253,210,1,0.16)'); glow.addColorStop(1, 'rgba(253,210,1,0)');
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-
-  // en-tête
-  // story : on évite les zones couvertes par l'interface d'Instagram (~250 px en haut et en bas)
-  let y = story ? 250 : 90;
-  logo(ctx, P, y, 84);
-  text(ctx, 'Ma progression', P + 112, y + 38, 40, C.text, 700);
-  const per = opt.period === 'week' ? 'cette semaine' : opt.period === 'month' ? 'sur 4 semaines' : `sur ${Math.max(1, Math.round(s.days / 7))} semaine${s.days > 13 ? 's' : ''}`;
-  text(ctx, `${longDate(s.start)} → ${longDate(s.end)} · ${per}`, P + 112, y + 80, 30, C.muted, 500);
-
-  // chiffre principal
-  y += story ? 300 : 230;
-  if (s.weight) {
-    const big = `${sign(s.weight.delta)} kg`;
-    text(ctx, big, P - 6, y, story ? 220 : 170, s.weight.delta <= 0 ? C.accent : C.text, 800);
-    y += story ? 80 : 64;
-    text(ctx, opt.showWeight ? `de ${f1(s.weight.from)} à ${f1(s.weight.to)} kg` : (s.weight.delta <= 0 ? 'perdus' : 'pris'), P, y, story ? 46 : 38, C.muted, 500);
-  } else {
-    text(ctx, `${s.sessions}`, P - 6, y, story ? 220 : 170, C.accent, 800);
-    y += story ? 80 : 64;
-    text(ctx, s.sessions > 1 ? 'séances de sport' : 'séance de sport', P, y, story ? 46 : 38, C.muted, 500);
-  }
-
-  // courbe
-  if (s.weight && s.chart.length >= 2) {
-    const ch = story ? 380 : 210, cy = y + (story ? 80 : 50);
-    rr(ctx, P, cy, W - 2 * P, ch, 36); ctx.fillStyle = C.card; ctx.fill();
-    chartLine(ctx, s.chart, P + 50, cy + 60, W - 2 * P - 100, ch - 120);
-    y = cy + ch;
-  }
-
-  // tuiles
-  const tl = tiles(s), cols = story ? 2 : 4, gap = 24;
-  const tw = (W - 2 * P - gap * (cols - 1)) / cols, th = story ? 210 : 170;
-  let ty = y + (story ? 70 : 50);
-  tl.forEach(([v, l], i) => {
-    const cx = P + (i % cols) * (tw + gap), cy = ty + Math.floor(i / cols) * (th + gap);
-    rr(ctx, cx, cy, tw, th, 32); ctx.fillStyle = C.card; ctx.fill();
-    const pad = story ? 36 : 24;
-    fitText(ctx, v, cx + pad, cy + (story ? 110 : 90), story ? 76 : 54, tw - 2 * pad, C.text, 750);
-    fitText(ctx, l, cx + pad, cy + (story ? 162 : 135), story ? 32 : 26, tw - 2 * pad, C.muted, 500);
+  const story = opt.format === 'story';
+  const per = opt.period === 'week' ? 'cette semaine' : opt.period === 'month' ? 'en 4 semaines' : `en ${Math.max(1, Math.round(s.days / 7))} semaine${s.days > 13 ? 's' : ''}`;
+  const w = s.weight;
+  const { c, ctx, L } = poster(story, {
+    title: 'Ma progression',
+    sub: `${longDate(s.start)} → ${longDate(s.end)}`,
+    big: w ? `${sign(w.delta)} kg` : String(s.sessions),
+    l1: w ? `${w.delta <= 0 ? 'perdus' : 'pris'} ${per}` : `${s.sessions > 1 ? 'séances' : 'séance'} de sport ${per}`,
+    l2: w && opt.showWeight ? `de ${f1(w.from)} à ${f1(w.to)} kg` : null,
+    mascot: w ? (w.delta <= 0 ? 'champion' : 'base') : 'champion',
   });
-
-  // pied
-  const fy = H - (story ? 300 : 110);
-  ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P, fy); ctx.lineTo(W - P, fy); ctx.stroke();
-  text(ctx, 'Suivi nutrition & muscu', P, fy + 65, 30, C.muted, 500);
-  text(ctx, 'Life', W - P, fy + 65, 34, C.accent, 800, 'right');
+  const t = tiles(s);
+  if (w && s.chart.length >= 2) {
+    const y = figuresLine(ctx, L, t.map(([v, l]) => `${v} ${l}`), 2);
+    const lab = opt.showWeight ? [`${f1(s.chart[0])} kg`, `${f1(s.chart.at(-1))} kg`] : [longDate(s.start), longDate(s.end)];
+    chartCard(ctx, L, s.chart, y + (story ? 48 : 34), lab);
+  } else {
+    listCard(ctx, L, t.slice(0, Math.floor((L.cardEnd - L.figY + L.figs) / L.row) - 1), L.figY - L.figs);
+  }
+  footer(ctx, L);
   return c;
 }
 
 async function render() {
-  await logoReady;
+  await Promise.all([logoReady, MASCOTS.base[1], MASCOTS.champion[1]]);
   const c = draw(stats());
   imgBlob = await new Promise(r => c.toBlob(r, 'image/png'));
   if (imgUrl) URL.revokeObjectURL(imgUrl);

@@ -4,15 +4,13 @@
 import { state, sessionKcal } from './store.js';
 import { icon } from './icons.js';
 import { actions, esc, norm, openSheet, refreshSheet, sheetHead, toast } from './ui.js';
-import { logoReady, rr, logo } from './share.js';
+import { K, MASCOTS, logoReady, rr, setFont, put, partsWidth, drawParts, card, trophy, poster, figuresLine, footer } from './share.js';
 import { exById, fmtSet, volume, absVolume, setScore, e1rm } from './views/gym.js';
 
 const FORMATS = [['story', 'Story 9:16'], ['post', 'Post carré']];
 let opt = { format: 'story', loads: true, rm: false };
 let cur = null, imgUrl = null, imgBlob = null;
 
-const CHAMP = new Image();
-const champReady = new Promise(r => { CHAMP.onload = CHAMP.onerror = r; CHAMP.src = 'assets/mascot-champion.png'; });
 const f1 = n => (Math.round(n * 10) / 10).toLocaleString('fr-FR');
 const nb = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
 const durTxt = min => min >= 60 ? `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}` : `${Math.max(1, Math.round(min))} min`;
@@ -88,64 +86,10 @@ function data(s) {
   };
 }
 
-// ---------- Dessin, dans le style de l'app : aplat jaune, fond crème, contours noirs, ombres dures ----------
-const K = { yellow: '#fdd201', cream: '#fffaeb', card: '#ffffff', ink: '#0a0a0a', ink2: 'rgba(10,10,10,0.62)', muted: '#6b6553' };
-const FONT = 'ui-rounded, "SF Pro Rounded", Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
-const setFont = (ctx, w, sz) => { ctx.font = `${w} ${sz}px ${FONT}`; };
-// texte réduit jusqu'à tenir dans la largeur ; renvoie la largeur dessinée
-function put(ctx, s, x, y, size, maxW, color, weight = 700, align = 'left') {
-  let sz = size;
-  setFont(ctx, weight, sz);
-  while (ctx.measureText(s).width > maxW && sz > 14) setFont(ctx, weight, --sz);
-  ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
-  return ctx.measureText(s).width;
-}
-// plusieurs morceaux sur une ligne (poids / couleurs différents), même taille
-function partsWidth(ctx, parts, sz) { return parts.reduce((w, p) => { setFont(ctx, p.w, sz); return w + ctx.measureText(p.t).width; }, 0); }
-function drawParts(ctx, parts, x, y, sz) {
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  for (const p of parts) { setFont(ctx, p.w, sz); ctx.fillStyle = p.c; ctx.fillText(p.t, x, y); x += ctx.measureText(p.t).width; }
-}
-// carte de l'app : fond blanc, contour noir, ombre décalée pleine
-function card(ctx, x, y, w, h, r, stroke) {
-  rr(ctx, x, y + stroke * 2, w, h, r); ctx.fillStyle = K.ink; ctx.fill();
-  rr(ctx, x, y, w, h, r); ctx.fillStyle = K.card; ctx.fill();
-  ctx.lineWidth = stroke; ctx.strokeStyle = K.ink; ctx.stroke();
-}
-// icône trophée de l'app (mêmes tracés que l'interface)
-const TROPHY = [...icon('trophy').matchAll(/d="([^"]+)"/g)].map(m => new Path2D(m[1]));
-function trophy(ctx, x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24);
-  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = K.ink;
-  TROPHY.forEach(p => ctx.stroke(p)); ctx.restore();
-}
 const arrow = d => d > 0 ? '▲' : d < 0 ? '▼' : '=';
 
 function draw(d) {
-  const story = opt.format === 'story', W = 1080, H = story ? 1920 : 1080, P = 90;
-  // story : rien d'important dans les ~250 px du haut et du bas (interface d'Instagram)
-  const L = story
-    ? { top: 250, logo: 84, name: 44, small: 34, yellow: 1000, mascot: 440, big: 300, bigY: 650, l1: 44, l2: 36, figs: 36, figY: 1082, cardY: 1130, cardEnd: 1600, row: 66, rowSz: 36, foot: 1668, footSz: 30, stroke: 5, radius: 48 }
-    : { top: 70, logo: 72, name: 40, small: 30, yellow: 560, mascot: 330, big: 210, bigY: 370, l1: 36, l2: 30, figs: 32, figY: 622, cardY: 660, cardEnd: 985, row: 56, rowSz: 30, foot: 1042, footSz: 26, stroke: 4, radius: 40 };
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = K.cream; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = K.yellow; ctx.fillRect(0, 0, W, L.yellow);
-
-  // en-tête : logo, nom de la séance, date
-  logo(ctx, P, L.top, L.logo);
-  const hx = P + L.logo + 24;
-  put(ctx, d.name, hx, L.top + L.logo * 0.46, L.name, W - P - hx, K.ink, 850);
-  put(ctx, d.date.replace(/^./, m => m.toUpperCase()), hx, L.top + L.logo * 0.96, L.small, W - P - hx, K.ink2, 600);
-
-  // mascotte championne debout sur la limite jaune / crème
-  let mx = W - P;
-  if (CHAMP.naturalWidth) {
-    const h = L.mascot, w = h * CHAMP.naturalWidth / CHAMP.naturalHeight;
-    mx = W - P - w + 24;
-    ctx.drawImage(CHAMP, mx, L.yellow - h, w, h);
-  }
-  const bw = mx - P - 30;
+  const story = opt.format === 'story';
 
   // en grand : le record, sinon la progression vs la dernière séance du même type
   let big, l1, l2 = null;
@@ -164,17 +108,15 @@ function draw(d) {
   } else {
     big = String(d.sets); l1 = d.sets > 1 ? 'séries validées' : 'série validée';
   }
-  put(ctx, big, P - 8, L.bigY, L.big, bw, K.ink, 900);
-  put(ctx, l1, P, L.bigY + L.l1 * 1.75, L.l1, bw, K.ink, 800);
-  if (l2) put(ctx, l2, P, L.bigY + L.l1 * 1.75 + L.l2 * 1.5, L.l2, bw, K.ink2, 650);
+  // fond, en-tête (nom de la séance, date), mascotte championne et chiffre principal
+  const { c, ctx, L } = poster(story, { title: d.name, sub: d.date.replace(/^./, m => m.toUpperCase()), big, l1, l2, mascot: 'champion' });
+  const { W, P } = L;
 
   // les chiffres de la séance, en une ligne
   const figs = [durTxt(d.min), plural(d.sets, 'série', 'séries')];
   if (d.kcal) figs.push(`≈ ${d.kcal} kcal`);
   if (opt.loads && d.vol > 0) figs.push(`${tons(d.vol)}${d.abs > 0 ? ' hors abdos' : ''}`);
-  const fp = figs.flatMap((f, i) => i ? [{ t: '  ·  ', w: 700, c: K.muted }, { t: f, w: 800, c: K.ink }] : [{ t: f, w: 800, c: K.ink }]);
-  let fsz = L.figs; while (partsWidth(ctx, fp, fsz) > W - 2 * P && fsz > 16) fsz--;
-  drawParts(ctx, fp, P, L.figY, fsz);
+  figuresLine(ctx, L, figs, 1);
 
   // la liste des exercices dans une carte de l'app
   const pad = story ? 34 : 26, iw = W - 2 * P - 2 * pad;
@@ -186,11 +128,13 @@ function draw(d) {
     for (const r of d.rows) if (keep.size < room - 1) keep.add(r);
     rows = [...d.rows.filter(r => keep.has(r)), { name: `+ ${d.rows.length - room + 1} autres exercices`, more: true }];
   }
-  const ch = rows.length * L.row + 2 * pad;
+  // peu d'exercices : lignes plus hautes et texte un peu plus grand, pour remplir la carte
+  const R = Math.min(L.row * 1.7, Math.max(L.row, (L.cardEnd - L.cardY - 2 * pad) / rows.length));
+  const ch = rows.length * R + 2 * pad;
   card(ctx, P, L.cardY, W - 2 * P, ch, L.radius, L.stroke);
   // colonne des évolutions alignée à droite, valeurs alignées juste avant
   const evoOf = r => r.evo ? (r.evo.isNew ? { t: 'nouveau', w: 700, c: r.pr ? K.ink : K.muted } : { t: `${arrow(r.evo.dir)}${r.evo.txt ? ' ' + r.evo.txt : ''}`, w: 850, c: K.ink }) : null;
-  let rs = L.rowSz;
+  let rs = Math.round(L.rowSz * Math.min(1.25, R / L.row));
   const colW = () => Math.max(0, ...rows.filter(r => !r.more).map(r => { const e = evoOf(r); return e ? partsWidth(ctx, [e], rs) : 0; }));
   const valW = () => Math.max(0, ...rows.filter(r => !r.more).map(r => partsWidth(ctx, [{ t: r.detail, w: 650 }], rs)));
   // une seule taille pour toute la liste : la ligne la plus longue doit tenir
@@ -199,11 +143,12 @@ function draw(d) {
   while (!fits() && rs > Math.round(L.rowSz * 0.72)) rs--;
   const ew = colW(), gapE = ew ? 28 : 0;
   rows.forEach((r, i) => {
-    const ry = L.cardY + pad + i * L.row, base = ry + L.row * 0.64;
+    const ry = L.cardY + pad + i * R, base = ry + R / 2 + rs * 0.36;
     let x = P + pad;
     if (r.more) { put(ctx, r.name, x, base, L.rowSz, iw, K.muted, 700); return; }
     if (r.pr) {
-      rr(ctx, P + pad * 0.45, ry + 4, W - 2 * P - pad * 0.9, L.row - 8, L.row / 2); ctx.fillStyle = K.yellow; ctx.fill();
+      const hh = Math.min(R - 8, rs * 1.9);
+      rr(ctx, P + pad * 0.45, ry + (R - hh) / 2, W - 2 * P - pad * 0.9, hh, hh / 2); ctx.fillStyle = K.yellow; ctx.fill();
       trophy(ctx, x, base - rs * 0.82, rs); x += rs + 12;
     }
     const e = evoOf(r), xr = P + pad + iw;
@@ -217,15 +162,12 @@ function draw(d) {
     drawParts(ctx, [{ t: nm, w: 800, c: K.ink }], x, base, rs);
   });
 
-  // pied : le nom de l'app, sans filet
-  logo(ctx, P, L.foot - L.footSz * 1.25, L.footSz * 1.6);
-  put(ctx, 'Life', P + L.footSz * 1.6 + 14, L.foot, L.footSz * 1.2, 200, K.ink, 900);
-  put(ctx, 'Suivi nutrition & muscu', W - P, L.foot, L.footSz, 560, K.muted, 600, 'right');
+  footer(ctx, L);
   return c;
 }
 
 async function render() {
-  await Promise.all([logoReady, champReady]);
+  await Promise.all([logoReady, MASCOTS.champion[1]]);
   const c = draw(data(cur));
   imgBlob = await new Promise(r => c.toBlob(r, 'image/png'));
   if (imgUrl) URL.revokeObjectURL(imgUrl);
