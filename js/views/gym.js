@@ -5,6 +5,7 @@ import { MEDIA, MEDIA_BASE } from '../exmedia.js';
 import { icon } from '../icons.js';
 import { mascotImg, mascotEmpty } from '../mascot.js';
 import { openFocus, focusTick, focusOpen, closeFocus } from './focus.js';
+import '../share-session.js';
 import { actions, refresh, esc, fr, fr0, norm, relDay, dur, openSheet, refreshSheet, closeSheet, sheetHead, confirmSheet, toast } from '../ui.js';
 
 // ---------- Logique ----------
@@ -423,9 +424,12 @@ function showSession(s, justDone = false) {
         <div class="meta" style="white-space:normal">${it.sets.map(x => (x.pr ? '🏆 ' : '') + fmtSet(ex, x)).join(' · ')}</div></div></div>`;
     }).join('')}</div>
     <div class="sheet-actions">
-      ${justDone ? `<button class="btn primary" data-act="closeSheet">Fermer</button>` : `
-      <button class="btn danger" data-act="delSession" data-id="${s.id}">${icon('trash')} Supprimer</button>
-      ${s.src === 'sante' ? '' : `<button class="btn primary" data-act="redoSession" data-id="${s.id}">${icon('rotate')} Refaire</button>`}`}
+      ${justDone ? `<button class="btn" data-act="closeSheet">Fermer</button>
+      <button class="btn primary" data-act="shareSession" data-id="${s.id}">${icon('upload')} Partager en story</button>` : s.src === 'sante' ? `
+      <button class="btn danger" data-act="delSession" data-id="${s.id}">${icon('trash')} Supprimer</button>` : `
+      <button class="btn danger icon" data-act="delSession" data-id="${s.id}" aria-label="Supprimer la séance">${icon('trash')}</button>
+      <button class="btn" data-act="redoSession" data-id="${s.id}">${icon('rotate')} Refaire</button>
+      <button class="btn primary" data-act="shareSession" data-id="${s.id}">${icon('upload')} Partager</button>`}
     </div>`);
 }
 Object.assign(actions, {

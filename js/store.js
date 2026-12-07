@@ -149,6 +149,14 @@ export const fromSteps = () => state.settings.healthFrom !== 'kcal';
 // Kcal estimées des séances notées dans Sport (hors séances importées de Santé, déjà comptées) :
 // coût net = (MET − 1) × poids × durée ; MET ≈ 4,5 en muscu (repos compris), 7 en cardio.
 const CARDIO = new Set(EXERCISES.filter(e => e.m === 'Cardio').map(e => e.id));
+// kcal dépensées par une séance : MET 7 si surtout du cardio, sinon 4,5 (muscu), durée plafonnée à 2 h 30
+export function sessionKcal(s, p = state.profile) {
+  const min = Math.min(150, ((s.end || 0) - s.start) / 6e4);
+  if (!(min >= 5)) return 0;
+  const items = s.items || [];
+  const cardio = items.length && items.filter(i => CARDIO.has(i.exId)).length * 2 > items.length;
+  return Math.round(((cardio ? 7 : 4.5) - 1) * (+p.weight || 70) * min / 60);
+}
 export function trainingKcal(k, p = state.profile) {
   const [y, m, d] = k.split('-').map(Number);
   const t0 = new Date(y, m - 1, d).getTime(), t1 = t0 + 864e5;
@@ -157,10 +165,7 @@ export function trainingKcal(k, p = state.profile) {
     if (s.src === 'sante' || !(s.start >= t0 && s.start < t1) || !s.end) continue;
     const min = Math.min(150, (s.end - s.start) / 6e4);
     if (min < 5) continue;
-    const items = s.items || [];
-    const cardio = items.length && items.filter(i => CARDIO.has(i.exId)).length * 2 > items.length;
-    const kcal = Math.round(((cardio ? 7 : 4.5) - 1) * (+p.weight || 70) * min / 60);
-    list.push({ name: s.name || 'Séance', min: Math.round(min), kcal });
+    list.push({ name: s.name || 'Séance', min: Math.round(min), kcal: sessionKcal(s, p) });
   }
   return { list, total: list.reduce((a, x) => a + x.kcal, 0) };
 }

@@ -102,5 +102,20 @@ gymTick();
 initSync();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    // l'app reste ouverte en arrière-plan sur iPhone : on cherche une mise à jour à chaque retour au premier plan
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  // nouvelle version installée : on recharge dès que rien n'est en cours (fenêtre ouverte, saisie, séance plein écran)
+  let hadController = !!navigator.serviceWorker.controller, reloadPending = false;
+  const safeReload = () => {
+    if (!reloadPending) return;
+    if (busyTyping() || document.documentElement.classList.contains('focus-open')) return;
+    reloadPending = false; location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) { hadController = true; return; }  // première installation : rien à recharger
+    reloadPending = true; safeReload();
+  });
+  setInterval(safeReload, 2000);
 }

@@ -43,28 +43,28 @@ function stats() {
 }
 
 // ---------- Dessin ----------
-const C = { bg1: '#0a0a0a', bg2: '#17140a', text: '#fffaeb', muted: '#aaa48e', accent: '#fdd201', card: 'rgba(255,255,255,0.06)', line: 'rgba(253,210,1,0.25)' };
+export const C = { bg1: '#0a0a0a', bg2: '#17140a', text: '#fffaeb', muted: '#aaa48e', accent: '#fdd201', card: 'rgba(255,255,255,0.06)', line: 'rgba(253,210,1,0.25)' };
 // logo étoile (même fichier que l'icône de l'app), chargé une fois
 const LOGO = new Image();
-const logoReady = new Promise(r => { LOGO.onload = LOGO.onerror = r; LOGO.src = 'assets/icon.svg'; });
+export const logoReady = new Promise(r => { LOGO.onload = LOGO.onerror = r; LOGO.src = 'assets/icon.svg'; });
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, system-ui, sans-serif';
 
-function rr(ctx, x, y, w, h, r) {
+export function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
-function text(ctx, s, x, y, size, color, weight = 600, align = 'left') {
+export function text(ctx, s, x, y, size, color, weight = 600, align = 'left') {
   ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
   ctx.fillText(s, x, y);
 }
 // réduit la police jusqu'à ce que le texte tienne dans la largeur disponible
-function fitText(ctx, s, x, y, size, maxW, color, weight = 700) {
+export function fitText(ctx, s, x, y, size, maxW, color, weight = 700) {
   let sz = size;
   do { ctx.font = `${weight} ${sz}px ${FONT}`; sz -= 2; } while (ctx.measureText(s).width > maxW && sz > 20);
   ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
 }
-function logo(ctx, x, y, s) {
+export function logo(ctx, x, y, s) {
   if (LOGO.naturalWidth) { ctx.drawImage(LOGO, x, y, s, s); return; }
   rr(ctx, x, y, s, s, s * 0.22); ctx.fillStyle = C.accent; ctx.fill();
 }
