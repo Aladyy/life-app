@@ -68,11 +68,22 @@ export function bestScore(exId, exclude = null) {
   for (const s of state.sessions) if (s !== exclude) for (const it of s.items) if (it.exId === exId) for (const st of it.sets) b = Math.max(b, setScore(ex, st));
   return b;
 }
-export function volume(s) {
+// Poulie démultipliée (2 brins) : la charge affichée n'est pas celle soulevée -> coefficient réglable par exercice
+export const isPulley = exId => MEDIA[exId]?.eq === 'cable' || /poulie/i.test(exById(exId).n);
+export const pulleyCoef = exId => isPulley(exId) ? (+state.settings.pulley?.[exId] || 1) : 1;
+// Tonnage : séries de travail des exercices à charge, abdos comptés à part
+function tonnage(s, abs) {
   let v = 0;
-  for (const it of s.items) if (exById(it.exId).t === 'w') for (const st of it.sets) if (st.type !== 'wu') v += (+st.w || 0) * (+st.r || 0);
+  for (const it of s.items) {
+    const ex = exById(it.exId);
+    if (ex.t !== 'w' || (ex.m === 'Abdos') !== abs) continue;
+    const k = pulleyCoef(it.exId);
+    for (const st of it.sets) if (st.type !== 'wu') v += (+st.w || 0) * (+st.r || 0) * k;
+  }
   return v;
 }
+export const volume = s => tonnage(s, false);
+export const absVolume = s => tonnage(s, true);
 const setCount = s => s.items.reduce((n, it) => n + it.sets.length, 0);
 const cardioKm = s => s.items.reduce((n, it) => n + (exById(it.exId).t === 'cardio' ? it.sets.reduce((k, x) => k + (+x.w || 0), 0) : 0), 0);
 const lastDone = rid => sorted().find(s => s.routineId === rid)?.start || 0;
@@ -497,6 +508,9 @@ export function showExercise(exId, back = null) {
         <div class="stat"><b class="tnum" style="font-size:16px">${relDay(hist[0].start)}</b><span>dernière fois</span></div>
       </div>
       <p class="muted small">Dernière séance : ${last.sets.map(st => fmtSet(ex, st)).join(' · ')}</p>` : `<p class="muted small">Pas encore fait. Ton historique apparaîtra ici.</p>`}
+      ${ex.t === 'w' && isPulley(exId) ? `<div class="field"><span>Poulie</span>
+        <div class="seg">${[[1, 'Normale · ×1'], [0.5, 'Démultipliée · ×0,5']].map(([k, l]) => `<button class="${pulleyCoef(exId) === k ? 'on' : ''}" data-act="exPulley" data-id="${esc(exId)}" data-k="${k}">${l}</button>`).join('')}</div>
+        <p class="muted small">Si la poulie a deux brins, tu tires la moitié de la charge affichée : choisis ×0,5 pour un tonnage juste.</p></div>` : ''}
       ${m?.steps?.length ? `<details><summary>Comment le faire (en anglais)</summary>
         <ol class="steps">${m.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}
     </div>
@@ -509,6 +523,11 @@ export function showExercise(exId, back = null) {
 Object.assign(actions, {
   exInfo: el => showExercise(el.dataset.id, el.dataset.back === 'routine' ? () => openSheet(routineHtml) : null),
   exBack: () => exBack?.(),
+  exPulley: el => {
+    const p = state.settings.pulley ||= {};
+    if (+el.dataset.k === 1) delete p[el.dataset.id]; else p[el.dataset.id] = +el.dataset.k;
+    save(); refreshSheet(); refresh();
+  },
 });
 
 // ---------- Sélecteur d'exercice ----------

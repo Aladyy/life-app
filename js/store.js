@@ -23,7 +23,7 @@ const defaults = () => ({
   routines: [],         // [{ id, name, items: [{ exId, sets, reps, rest }] }]
   sessions: [],         // séances terminées
   active: null,         // séance en cours
-  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1, health: false, healthBonus: true, healthFrom: 'steps' },
+  settings: { theme: 'auto', rest: 90, onboarded: false, weighDay: 1, health: false, healthBonus: true, healthFrom: 'steps', pulley: {} },
   tomb: {},             // { id supprimé: timestamp } — pour la synchro
   u: 0,                 // dernière modification locale
 });
