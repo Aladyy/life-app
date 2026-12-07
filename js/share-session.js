@@ -4,7 +4,7 @@
 import { state, sessionKcal } from './store.js';
 import { icon } from './icons.js';
 import { actions, esc, norm, openSheet, refreshSheet, sheetHead, toast } from './ui.js';
-import { C, logoReady, rr, text, fitText, logo } from './share.js';
+import { logoReady, rr, logo } from './share.js';
 import { exById, fmtSet, volume, absVolume, setScore, e1rm } from './views/gym.js';
 
 const FORMATS = [['story', 'Story 9:16'], ['post', 'Post carré']];
@@ -13,7 +13,6 @@ let cur = null, imgUrl = null, imgBlob = null;
 
 const CHAMP = new Image();
 const champReady = new Promise(r => { CHAMP.onload = CHAMP.onerror = r; CHAMP.src = 'assets/mascot-champion.png'; });
-const UP = '#7ee08a', DOWN = '#ff8f7f';
 const f1 = n => (Math.round(n * 10) / 10).toLocaleString('fr-FR');
 const nb = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
 const durTxt = min => min >= 60 ? `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}` : `${Math.max(1, Math.round(min))} min`;
@@ -42,10 +41,9 @@ function evolution(ex, it, s) {
   const d = setScore(ex, a) - setScore(ex, b), ref = setScore(ex, b) || 1;
   const dir = Math.abs(d) / ref < 0.005 ? 0 : Math.sign(d);
   const unit = ex.t === 'time' ? ' s' : r - pr === 1 || r - pr === -1 ? ' rep' : ' reps';
-  const parts = [];
-  if (w !== pw && opt.loads && ex.t !== 'time') parts.push(signed(w - pw, ' kg'));
-  if (r !== pr) parts.push(signed(r - pr, unit));
-  return { dir, txt: parts.join(' / ') };
+  // un seul écart, le plus parlant : la charge si elle a changé, sinon les reps (ou secondes)
+  const txt = w !== pw && ex.t !== 'time' ? (opt.loads ? signed(w - pw, ' kg') : '') : r !== pr ? signed(r - pr, unit) : '';
+  return { dir, txt };
 }
 
 function data(s) {
@@ -56,8 +54,8 @@ function data(s) {
     if (ex.t === 'cardio') detail = fmtSet(ex, { ...best, type: 'n' });
     else if (!opt.loads && (ex.t === 'w' || (ex.t === 'bw' && +best.w))) detail = plural(n, 'série', 'séries');
     else {
-      detail = `${plural(n, 'série', 'séries')} · ${ex.t === 'w' ? 'top ' : ''}${fmtSet(ex, { ...best, type: 'n' })}`;
-      if (opt.rm && ex.t === 'w' && +best.r > 1) detail += ` · 1RM ≈ ${Math.round(e1rm(+best.w, +best.r))} kg`;
+      detail = fmtSet(ex, { ...best, type: 'n' });
+      if (opt.rm && ex.t === 'w' && +best.r > 1) detail += ` · 1RM ${Math.round(e1rm(+best.w, +best.r))}`;
     }
     return { name: ex.n, detail, pr, evo: evolution(ex, it, s) };
   });
@@ -90,117 +88,139 @@ function data(s) {
   };
 }
 
-// texte en plusieurs couleurs sur une ligne, réduit pour tenir dans la largeur
-function segs(ctx, parts, x, y, size, maxW) {
+// ---------- Dessin, dans le style de l'app : aplat jaune, fond crème, contours noirs, ombres dures ----------
+const K = { yellow: '#fdd201', cream: '#fffaeb', card: '#ffffff', ink: '#0a0a0a', ink2: 'rgba(10,10,10,0.62)', muted: '#6b6553' };
+const FONT = 'ui-rounded, "SF Pro Rounded", Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+const setFont = (ctx, w, sz) => { ctx.font = `${w} ${sz}px ${FONT}`; };
+// texte réduit jusqu'à tenir dans la largeur ; renvoie la largeur dessinée
+function put(ctx, s, x, y, size, maxW, color, weight = 700, align = 'left') {
   let sz = size;
-  const width = () => parts.reduce((w, p) => { ctx.font = `${p.weight || 500} ${sz}px ${FONT()}`; return w + ctx.measureText(p.t).width; }, 0);
-  while (width() > maxW && sz > 16) sz -= 1;
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  for (const p of parts) { ctx.font = `${p.weight || 500} ${sz}px ${FONT()}`; ctx.fillStyle = p.c; ctx.fillText(p.t, x, y); x += ctx.measureText(p.t).width; }
+  setFont(ctx, weight, sz);
+  while (ctx.measureText(s).width > maxW && sz > 14) setFont(ctx, weight, --sz);
+  ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
+  return ctx.measureText(s).width;
 }
-const FONT = () => '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, system-ui, sans-serif';
+// plusieurs morceaux sur une ligne (poids / couleurs différents), même taille
+function partsWidth(ctx, parts, sz) { return parts.reduce((w, p) => { setFont(ctx, p.w, sz); return w + ctx.measureText(p.t).width; }, 0); }
+function drawParts(ctx, parts, x, y, sz) {
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  for (const p of parts) { setFont(ctx, p.w, sz); ctx.fillStyle = p.c; ctx.fillText(p.t, x, y); x += ctx.measureText(p.t).width; }
+}
+// carte de l'app : fond blanc, contour noir, ombre décalée pleine
+function card(ctx, x, y, w, h, r, stroke) {
+  rr(ctx, x, y + stroke * 2, w, h, r); ctx.fillStyle = K.ink; ctx.fill();
+  rr(ctx, x, y, w, h, r); ctx.fillStyle = K.card; ctx.fill();
+  ctx.lineWidth = stroke; ctx.strokeStyle = K.ink; ctx.stroke();
+}
+// icône trophée de l'app (mêmes tracés que l'interface)
+const TROPHY = [...icon('trophy').matchAll(/d="([^"]+)"/g)].map(m => new Path2D(m[1]));
+function trophy(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24);
+  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = K.ink;
+  TROPHY.forEach(p => ctx.stroke(p)); ctx.restore();
+}
 const arrow = d => d > 0 ? '▲' : d < 0 ? '▼' : '=';
-const dirColor = d => d > 0 ? UP : d < 0 ? DOWN : C.muted;
 
 function draw(d) {
   const story = opt.format === 'story', W = 1080, H = story ? 1920 : 1080, P = 90;
+  // story : rien d'important dans les ~250 px du haut et du bas (interface d'Instagram)
+  const L = story
+    ? { top: 250, logo: 84, name: 44, small: 34, yellow: 1000, mascot: 440, big: 300, bigY: 650, l1: 44, l2: 36, figs: 36, figY: 1082, cardY: 1130, cardEnd: 1600, row: 66, rowSz: 36, foot: 1668, footSz: 30, stroke: 5, radius: 48 }
+    : { top: 70, logo: 72, name: 40, small: 30, yellow: 560, mascot: 330, big: 210, bigY: 370, l1: 36, l2: 30, figs: 32, figY: 622, cardY: 660, cardEnd: 985, row: 56, rowSz: 30, foot: 1042, footSz: 26, stroke: 4, radius: 40 };
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
-  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, C.bg1); bg.addColorStop(1, C.bg2);
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W * 0.85, H * 0.12, 0, W * 0.85, H * 0.12, W * 0.7);
-  glow.addColorStop(0, 'rgba(253,210,1,0.16)'); glow.addColorStop(1, 'rgba(253,210,1,0)');
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = K.cream; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = K.yellow; ctx.fillRect(0, 0, W, L.yellow);
 
-  // en-tête (story : on évite les ~250 px couverts par l'interface d'Instagram en haut et en bas)
-  let y = story ? 250 : 90;
-  logo(ctx, P, y, 84);
-  fitText(ctx, d.name, P + 112, y + 38, 40, W - 2 * P - 112, C.text, 700);
-  text(ctx, `${d.date.replace(/^./, m => m.toUpperCase())} · séance terminée`, P + 112, y + 80, 30, C.muted, 500);
+  // en-tête : logo, nom de la séance, date
+  logo(ctx, P, L.top, L.logo);
+  const hx = P + L.logo + 24;
+  put(ctx, d.name, hx, L.top + L.logo * 0.46, L.name, W - P - hx, K.ink, 850);
+  put(ctx, d.date.replace(/^./, m => m.toUpperCase()), hx, L.top + L.logo * 0.96, L.small, W - P - hx, K.ink2, 600);
 
-  // mascotte championne dans un disque crème (le fond de l'app)
-  const mr = story ? 160 : 110, mx = W - P - mr, my = story ? 520 : 290;
-  ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fillStyle = C.text; ctx.fill();
+  // mascotte championne debout sur la limite jaune / crème
+  let mx = W - P;
   if (CHAMP.naturalWidth) {
-    const h = mr * 1.6, w = h * CHAMP.naturalWidth / CHAMP.naturalHeight;
-    ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(CHAMP, mx - w / 2, my - h / 2 + mr * 0.08, w, h); ctx.restore();
+    const h = L.mascot, w = h * CHAMP.naturalWidth / CHAMP.naturalHeight;
+    mx = W - P - w + 24;
+    ctx.drawImage(CHAMP, mx, L.yellow - h, w, h);
   }
+  const bw = mx - P - 30;
 
-  // chiffre principal : record > progression vs la dernière séance du même type > tonnage / séries
-  const bw = W - 2 * P - 2 * mr - 40;
-  const progLine = p => `vs ton dernier ${d.name}`;
-  let big, l1, l2, bigColor = C.accent, pill = null;
+  // en grand : le record, sinon la progression vs la dernière séance du même type
+  let big, l1, l2 = null;
+  const vs = `vs ton dernier ${d.name}`;
   if (d.record) {
     big = d.prs > 1 ? `${d.prs} records` : 'Record';
-    l1 = d.record.ex.n;
-    l2 = opt.loads || d.record.ex.t !== 'w' ? fmtSet(d.record.ex, { ...d.record.set, type: 'n' }) : 'nouvelle meilleure série';
-    if (d.prog) pill = { t: `${d.prog.pct >= 0 ? '▲ +' : '▼ −'}${Math.abs(d.prog.pct)} % ${progLine()}`, up: d.prog.pct >= 0 };
+    const set = opt.loads || d.record.ex.t !== 'w' ? ` · ${fmtSet(d.record.ex, { ...d.record.set, type: 'n' })}` : '';
+    l1 = d.record.ex.n + set;
+    if (d.prog) l2 = `${d.prog.pct >= 0 ? '+' : '−'}${Math.abs(d.prog.pct)} % ${vs}`;
   } else if (d.prog) {
     big = `${d.prog.pct > 0 ? '+' : d.prog.pct < 0 ? '−' : '±'}${Math.abs(d.prog.pct)} %`;
-    if (d.prog.pct < 0) bigColor = C.text;
-    l1 = progLine();
-    l2 = opt.loads ? `${d.prog.from} → ${d.prog.to}` : null;
+    l1 = vs;
+    if (opt.loads) l2 = `${d.prog.from} → ${d.prog.to}`;
   } else if (opt.loads && d.vol > 0) {
-    big = tons(d.vol); l1 = d.vol >= 1000 ? 'soulevées' : 'soulevés'; l2 = 'première séance de ce type';
+    big = tons(d.vol); l1 = d.vol >= 1000 ? 'soulevées' : 'soulevés'; l2 = 'Première séance de ce type';
   } else {
-    big = String(d.sets); l1 = d.sets > 1 ? 'séries validées' : 'série validée'; l2 = null;
+    big = String(d.sets); l1 = d.sets > 1 ? 'séries validées' : 'série validée';
   }
-  y += story ? 310 : 200;
-  fitText(ctx, big, P - 6, y, story ? 190 : 130, bw, bigColor, 800);
-  y += story ? 70 : 52;
-  fitText(ctx, l1, P, y, story ? 44 : 34, bw, C.text, 650);
-  if (l2) { y += story ? 52 : 40; fitText(ctx, l2, P, y, story ? 36 : 28, bw, C.muted, 500); }
+  put(ctx, big, P - 8, L.bigY, L.big, bw, K.ink, 900);
+  put(ctx, l1, P, L.bigY + L.l1 * 1.75, L.l1, bw, K.ink, 800);
+  if (l2) put(ctx, l2, P, L.bigY + L.l1 * 1.75 + L.l2 * 1.5, L.l2, bw, K.ink2, 650);
 
-  // petits chiffres : durée, séries, kcal, tonnage (hors abdos)
-  const tl = [[durTxt(d.min), 'durée'], [String(d.sets), d.sets > 1 ? 'séries' : 'série']];
-  if (d.kcal) tl.push([`≈ ${d.kcal}`, 'kcal']);
-  if (opt.loads && d.vol > 0) tl.push([tons(d.vol), d.abs > 0 ? 'hors abdos' : 'tonnage']);
-  const gap = story ? 20 : 18, tw = (W - 2 * P - gap * (tl.length - 1)) / tl.length, th = story ? 170 : 130;
-  const ty = Math.max(y + (story ? 50 : 34), story ? 740 : 430);
-  tl.forEach(([v, l], i) => {
-    const cx = P + i * (tw + gap);
-    rr(ctx, cx, ty, tw, th, 30); ctx.fillStyle = C.card; ctx.fill();
-    const pad = story ? 28 : 20;
-    fitText(ctx, v, cx + pad, ty + (story ? 92 : 70), story ? 60 : 46, tw - 2 * pad, C.text, 750);
-    fitText(ctx, l, cx + pad, ty + (story ? 140 : 108), story ? 28 : 22, tw - 2 * pad, C.muted, 500);
-  });
-  let ly = ty + th + (story ? 28 : 22);
+  // les chiffres de la séance, en une ligne
+  const figs = [durTxt(d.min), plural(d.sets, 'série', 'séries')];
+  if (d.kcal) figs.push(`≈ ${d.kcal} kcal`);
+  if (opt.loads && d.vol > 0) figs.push(`${tons(d.vol)}${d.abs > 0 ? ' hors abdos' : ''}`);
+  const fp = figs.flatMap((f, i) => i ? [{ t: '  ·  ', w: 700, c: K.muted }, { t: f, w: 800, c: K.ink }] : [{ t: f, w: 800, c: K.ink }]);
+  let fsz = L.figs; while (partsWidth(ctx, fp, fsz) > W - 2 * P && fsz > 16) fsz--;
+  drawParts(ctx, fp, P, L.figY, fsz);
 
-  // bandeau : la progression quand le record est en grand
-  if (story && pill) {
-    rr(ctx, P, ly, W - 2 * P, 88, 44); ctx.fillStyle = pill.up ? C.accent : C.card; ctx.fill();
-    ctx.font = `800 36px ${FONT()}`;
-    fitText(ctx, pill.t, P + 40, ly + 57, 36, W - 2 * P - 80, pill.up ? '#0a0a0a' : C.text, 800);
-    ly += 88 + 28;
+  // la liste des exercices dans une carte de l'app
+  const pad = story ? 34 : 26, iw = W - 2 * P - 2 * pad;
+  const room = Math.max(1, Math.floor((L.cardEnd - L.cardY - 2 * pad) / L.row));
+  // trop d'exercices : on garde ceux avec un record, puis les premiers, dans l'ordre de la séance
+  let rows = d.rows;
+  if (d.rows.length > room) {
+    const keep = new Set(d.rows.filter(r => r.pr).slice(0, room - 1));
+    for (const r of d.rows) if (keep.size < room - 1) keep.add(r);
+    rows = [...d.rows.filter(r => keep.has(r)), { name: `+ ${d.rows.length - room + 1} autres exercices`, more: true }];
   }
-
-  // exercices : les lignes rapetissent pour tout faire tenir, sinon « + N autres »
-  const end = H - (story ? 340 : 130), pad = story ? 40 : 28, maxH = story ? 104 : 80, minH = story ? 74 : 60;
-  const avail = end - ly - 2 * pad + 20;
-  const room = Math.max(1, Math.floor(avail / minH));
-  const rows = d.rows.length > room ? [...d.rows.slice(0, room - 1), { name: `+ ${d.rows.length - room + 1} autres exercices`, more: true }] : d.rows;
-  const rh = Math.min(maxH, Math.floor(avail / rows.length)), k = rh / maxH;
-  const ch = rows.length * rh + 2 * pad - 20;
-  rr(ctx, P, ly, W - 2 * P, ch, 36); ctx.fillStyle = C.card; ctx.fill();
-  const iw = W - 2 * P - 2 * pad, fs = n => Math.round(n * (0.4 + 0.6 * k));
+  const ch = rows.length * L.row + 2 * pad;
+  card(ctx, P, L.cardY, W - 2 * P, ch, L.radius, L.stroke);
+  // colonne des évolutions alignée à droite, valeurs alignées juste avant
+  const evoOf = r => r.evo ? (r.evo.isNew ? { t: 'nouveau', w: 700, c: r.pr ? K.ink : K.muted } : { t: `${arrow(r.evo.dir)}${r.evo.txt ? ' ' + r.evo.txt : ''}`, w: 850, c: K.ink }) : null;
+  let rs = L.rowSz;
+  const colW = () => Math.max(0, ...rows.filter(r => !r.more).map(r => { const e = evoOf(r); return e ? partsWidth(ctx, [e], rs) : 0; }));
+  const valW = () => Math.max(0, ...rows.filter(r => !r.more).map(r => partsWidth(ctx, [{ t: r.detail, w: 650 }], rs)));
+  // une seule taille pour toute la liste : la ligne la plus longue doit tenir
+  const nameW = r => partsWidth(ctx, [{ t: r.name, w: 800 }], rs) + (r.pr ? rs + 12 : 0);
+  const fits = () => rows.filter(r => !r.more).every(r => nameW(r) + 24 + valW() + 28 + colW() <= iw);
+  while (!fits() && rs > Math.round(L.rowSz * 0.72)) rs--;
+  const ew = colW(), gapE = ew ? 28 : 0;
   rows.forEach((r, i) => {
-    const ry = ly + pad + i * rh;
-    if (i) { ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(P + pad, ry - Math.round(rh * 0.1), iw, 2); }
-    if (r.more) { text(ctx, r.name, P + pad, ry + rh * 0.42, fs(story ? 32 : 26), C.muted, 600); return; }
-    fitText(ctx, r.name, P + pad, ry + rh * 0.4, fs(story ? 38 : 30), iw, C.text, 700);
-    const parts = [{ t: (r.pr ? '🏆 ' : '') + r.detail, c: r.pr ? C.accent : C.muted, weight: r.pr ? 650 : 500 }];
-    if (r.evo) parts.push(r.evo.isNew
-      ? { t: '  ·  nouveau', c: C.muted, weight: 600 }
-      : { t: `  ${arrow(r.evo.dir)}${r.evo.txt ? ' ' + r.evo.txt : ''}`, c: dirColor(r.evo.dir), weight: 700 });
-    segs(ctx, parts, P + pad, ry + rh * 0.77, fs(story ? 30 : 24), iw);
+    const ry = L.cardY + pad + i * L.row, base = ry + L.row * 0.64;
+    let x = P + pad;
+    if (r.more) { put(ctx, r.name, x, base, L.rowSz, iw, K.muted, 700); return; }
+    if (r.pr) {
+      rr(ctx, P + pad * 0.45, ry + 4, W - 2 * P - pad * 0.9, L.row - 8, L.row / 2); ctx.fillStyle = K.yellow; ctx.fill();
+      trophy(ctx, x, base - rs * 0.82, rs); x += rs + 12;
+    }
+    const e = evoOf(r), xr = P + pad + iw;
+    if (e) drawParts(ctx, [e], xr - ew, base, rs);
+    const vw = partsWidth(ctx, [{ t: r.detail, w: 650 }], rs);
+    drawParts(ctx, [{ t: r.detail, w: 650, c: K.ink }], xr - ew - gapE - vw, base, rs);
+    // nom à la taille de la liste, coupé avec « … » s'il ne tient vraiment pas
+    let nm = r.name; const maxN = xr - ew - gapE - vw - 24 - x;
+    setFont(ctx, 800, rs);
+    while (ctx.measureText(nm).width > maxN && nm.length > 4) nm = nm.slice(0, -2).trimEnd() + '…';
+    drawParts(ctx, [{ t: nm, w: 800, c: K.ink }], x, base, rs);
   });
 
-  // pied (identique à l'image de progression)
-  const fy = H - (story ? 300 : 110);
-  ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P, fy); ctx.lineTo(W - P, fy); ctx.stroke();
-  text(ctx, 'Suivi nutrition & muscu', P, fy + 65, 30, C.muted, 500);
-  text(ctx, 'Life', W - P, fy + 65, 34, C.accent, 800, 'right');
+  // pied : le nom de l'app, sans filet
+  logo(ctx, P, L.foot - L.footSz * 1.25, L.footSz * 1.6);
+  put(ctx, 'Life', P + L.footSz * 1.6 + 14, L.foot, L.footSz * 1.2, 200, K.ink, 900);
+  put(ctx, 'Suivi nutrition & muscu', W - P, L.foot, L.footSz, 560, K.muted, 600, 'right');
   return c;
 }
 
