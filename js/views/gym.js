@@ -435,15 +435,107 @@ function showSession(s, justDone = false) {
         <div class="meta" style="white-space:normal">${it.sets.map(x => (x.pr ? '🏆 ' : '') + fmtSet(ex, x)).join(' · ')}</div></div></div>`;
     }).join('')}</div>
     <div class="sheet-actions">
-      ${justDone ? `<button class="btn" data-act="closeSheet">Fermer</button>
+      ${justDone ? `<button class="btn icon" data-act="editSession" data-id="${s.id}" aria-label="Modifier la séance">${icon('edit')}</button>
+      <button class="btn" data-act="closeSheet">Fermer</button>
       <button class="btn primary" data-act="shareSession" data-id="${s.id}">${icon('upload')} Partager en story</button>` : s.src === 'sante' ? `
       <button class="btn danger" data-act="delSession" data-id="${s.id}">${icon('trash')} Supprimer</button>` : `
       <button class="btn danger icon" data-act="delSession" data-id="${s.id}" aria-label="Supprimer la séance">${icon('trash')}</button>
+      <button class="btn icon" data-act="editSession" data-id="${s.id}" aria-label="Modifier la séance">${icon('edit')}</button>
       <button class="btn" data-act="redoSession" data-id="${s.id}">${icon('rotate')} Refaire</button>
       <button class="btn primary" data-act="shareSession" data-id="${s.id}">${icon('upload')} Partager</button>`}
     </div>`);
 }
+// ---------- Modifier une séance passée ----------
+// Records recalculés sur tout l'historique, dans l'ordre : une série est un record si elle bat
+// le meilleur des séances précédentes et les séries déjà faites dans la même séance.
+export function recomputePRs() {
+  const best = {};
+  for (const s of [...state.sessions].filter(x => x.src !== 'sante').sort((a, b) => a.start - b.start)) {
+    const after = {};
+    for (const it of s.items) {
+      const ex = exById(it.exId), hist = best[it.exId] || 0;
+      let run = after[it.exId] || 0;
+      for (const st of it.sets) {
+        const sc = setScore(ex, st);
+        if (hist > 0 && sc > hist && sc > run) st.pr = true; else delete st.pr;
+        run = Math.max(run, sc);
+      }
+      after[it.exId] = run;
+    }
+    for (const [id, v] of Object.entries(after)) best[id] = Math.max(best[id] || 0, v);
+  }
+}
+
+let se = null;   // brouillon de la séance en cours de modification
+function editSessionHtml() {
+  const s = se;
+  return `${sheetHead('Modifier la séance', new Date(s.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}
+    <div class="stack">
+      <div class="form-grid">
+        <label class="field full"><span>Nom</span><input class="input" data-change="seName" value="${esc(s.name || '')}"></label>
+        <label class="field"><span>Durée</span><div class="input-unit"><input class="input" inputmode="numeric" data-change="seMin" value="${Math.round((s.end - s.start) / 6e4)}"><em>min</em></div></label>
+      </div>
+      ${s.items.map((it, i) => {
+        const ex = exById(it.exId), [c1, c2] = COLS[ex.t] || COLS.w;
+        let n = 0;
+        return `<div class="card se-ex">
+          <div class="se-ex-h"><b>${esc(ex.n)}</b><button class="icon-btn" data-act="seRmEx" data-i="${i}" aria-label="Retirer ${esc(ex.n)}">${icon('trash')}</button></div>
+          <div class="sets">
+            <div class="set-h"><span>#</span><span></span><span>${c1 || ''}</span><span>${c2}</span><span></span></div>
+            ${it.sets.map((st, j) => `<div class="set t-${st.type || 'n'}">
+              <button class="set-n" data-act="seType" data-i="${i}" data-j="${j}" aria-label="Type de série : ${TYPE_LABEL[st.type] || 'normale'} (toucher pour changer)">${TYPE_BADGE[st.type] || ++n}</button>
+              <span></span>
+              ${c1 ? `<input class="set-in" inputmode="decimal" data-change="seVal" data-i="${i}" data-j="${j}" data-k="w" value="${esc(st.w ?? '')}" aria-label="${c1}">` : '<span></span>'}
+              <input class="set-in" inputmode="decimal" data-change="seVal" data-i="${i}" data-j="${j}" data-k="r" value="${esc(st.r ?? '')}" aria-label="${c2}">
+              <button class="icon-btn" data-act="seRmSet" data-i="${i}" data-j="${j}" aria-label="Supprimer la série">${icon('x')}</button>
+            </div>`).join('')}
+          </div>
+          <button class="btn sm" data-act="seAddSet" data-i="${i}">${icon('plus')} Série</button>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="sheet-actions">
+      <button class="btn" data-act="seCancel">Annuler</button>
+      <button class="btn primary" data-act="seSave">Enregistrer</button>
+    </div>`;
+}
+// relit les champs affichés (un champ peut ne pas avoir encore déclenché « change »)
+function seRead() {
+  document.querySelectorAll('[data-change="seVal"]').forEach(x => { const st = se.items[+x.dataset.i]?.sets[+x.dataset.j]; if (st) st[x.dataset.k] = x.value.replace(',', '.').trim(); });
+  const nm = document.querySelector('[data-change="seName"]'); if (nm) se.name = nm.value.trim();
+  const mn = document.querySelector('[data-change="seMin"]'); if (mn && num(mn.value) > 0) se.end = se.start + Math.round(num(mn.value)) * 6e4;
+}
+const seRefresh = () => { seRead(); refreshSheet(); };
+
 Object.assign(actions, {
+  editSession: el => {
+    const s = state.sessions.find(x => x.id === el.dataset.id);
+    if (!s) return;
+    se = JSON.parse(JSON.stringify(s));
+    openSheet(editSessionHtml);
+  },
+  seName: el => { se.name = el.value.trim(); },
+  seMin: el => { const m = num(el.value); if (m > 0) se.end = se.start + Math.round(m) * 6e4; },
+  seVal: el => { const st = se.items[+el.dataset.i].sets[+el.dataset.j]; st[el.dataset.k] = el.value.replace(',', '.').trim(); },
+  seType: el => { seRead(); const st = se.items[+el.dataset.i].sets[+el.dataset.j]; st.type = SET_TYPES[(SET_TYPES.indexOf(st.type || 'n') + 1) % SET_TYPES.length]; refreshSheet(); },
+  seAddSet: el => { seRead(); const it = se.items[+el.dataset.i], last = it.sets.at(-1); it.sets.push({ w: last?.w ?? '', r: last?.r ?? '', type: 'n', done: true }); refreshSheet(); },
+  seRmSet: el => { seRead(); const it = se.items[+el.dataset.i]; it.sets.splice(+el.dataset.j, 1); if (!it.sets.length) se.items.splice(+el.dataset.i, 1); refreshSheet(); },
+  seRmEx: el => { seRead(); se.items.splice(+el.dataset.i, 1); refreshSheet(); },
+  seCancel: () => { const s = state.sessions.find(x => x.id === se?.id); se = null; if (s) showSession(s); else closeSheet(); },
+  seSave: () => {
+    seRead();
+    // séries sans reps / durée retirées, exercices vides retirés
+    const items = se.items.map(it => ({ ...it, sets: it.sets.filter(st => num(st.r) > 0).map(st => ({ w: num(st.w), r: num(st.r), ...(st.type && st.type !== 'n' ? { type: st.type } : {}) })) })).filter(it => it.sets.length);
+    if (!items.length) return toast('Garde au moins une série, ou supprime la séance');
+    const i = state.sessions.findIndex(x => x.id === se.id);
+    if (i < 0) return closeSheet();
+    state.sessions[i] = { ...se, items };
+    se = null;
+    recomputePRs();
+    save(); refresh();
+    showSession(state.sessions[i]);
+    toast('Séance modifiée, records recalculés', 'check');
+  },
   showSession: el => { const s = state.sessions.find(x => x.id === el.dataset.id); if (s) showSession(s); },
   delSession: async el => {
     const id = el.dataset.id;

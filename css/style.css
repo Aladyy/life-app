@@ -818,3 +818,9 @@ html.focus-open #rest { display: none !important; }
 
 .fd-edit { align-self: center; font-size: 13px; }
 .fd-edit svg { width: 14px; height: 14px; }
+
+/* modifier une séance passée */
+.se-ex { display: grid; gap: 10px; box-shadow: none; }
+.se-ex-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.se-ex-h b { font: 780 16px/1.25 var(--font-display); }
+.se-ex .btn.sm { justify-self: start; }
