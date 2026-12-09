@@ -44,7 +44,28 @@ function stats() {
 
 // ---------- Dessin, dans le style de l'app (commun aux images de progression et de séance) ----------
 // aplat jaune, fond crème, cartes blanches à contour noir et ombre décalée pleine, police arrondie
-export const K = { yellow: '#fdd201', cream: '#fffaeb', card: '#ffffff', ink: '#0a0a0a', ink2: 'rgba(10,10,10,0.62)', muted: '#6b6553' };
+// trois palettes, toutes tirées de l'app : field = bandeau du haut, ground = fond du bas, card = cartes
+export const THEMES = {
+  jaune: { label: 'Jaune', field: '#fdd201', fieldInk: '#0a0a0a', fieldInk2: 'rgba(10,10,10,0.62)', big: '#0a0a0a', ground: '#fffaeb', groundInk: '#0a0a0a', groundMuted: '#6b6553', card: '#ffffff', cardInk: '#0a0a0a', cardMuted: '#6b6553', stroke: '#0a0a0a', accent: '#fdd201' },
+  sombre: { label: 'Sombre', field: '#0a0a0a', fieldInk: '#fffaeb', fieldInk2: 'rgba(255,250,235,0.62)', big: '#fdd201', ground: '#1f1c15', groundInk: '#fffaeb', groundMuted: '#aaa48e', card: '#fffaeb', cardInk: '#0a0a0a', cardMuted: '#6b6553', stroke: '#fdd201', accent: '#fdd201' },
+  creme: { label: 'Crème', field: '#fffaeb', fieldInk: '#0a0a0a', fieldInk2: 'rgba(10,10,10,0.58)', big: '#0a0a0a', ground: '#f3ead0', groundInk: '#0a0a0a', groundMuted: '#6b6553', card: '#ffffff', cardInk: '#0a0a0a', cardMuted: '#6b6553', stroke: '#0a0a0a', accent: '#fdd201' },
+};
+export const K = { ...THEMES.jaune };
+// palette choisie, gardée sur l'appareil pour les prochains partages
+let themeName = 'jaune';
+try { const v = localStorage.getItem('life.shareTheme'); if (THEMES[v]) themeName = v; } catch {}
+Object.assign(K, THEMES[themeName]);
+export const currentTheme = () => themeName;
+export function setTheme(name) {
+  if (!THEMES[name]) return;
+  themeName = name; Object.assign(K, THEMES[name]);
+  try { localStorage.setItem('life.shareTheme', name); } catch {}
+}
+// sélecteur de format + couleurs, commun aux deux fenêtres de partage
+export const pickers = (format, fmtAct, colorAct) => `<div class="share-pickers">
+    <div class="seg">${[['story', 'Story'], ['post', 'Post carré']].map(([v, l]) => `<button class="${format === v ? 'on' : ''}" data-act="${fmtAct}" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="swatches" role="group" aria-label="Couleurs de l'image">${Object.entries(THEMES).map(([k, th]) => `<button class="swatch ${themeName === k ? 'on' : ''}" data-act="${colorAct}" data-v="${k}" aria-label="${th.label}" aria-pressed="${themeName === k}" style="--a:${th.field};--b:${th.ground}"><i></i></button>`).join('')}</div>
+  </div>`;
 const FONT = 'ui-rounded, "SF Pro Rounded", Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 export const setFont = (ctx, w, sz) => { ctx.font = `${w} ${sz}px ${FONT}`; };
 const img = src => { const i = new Image(); const ready = new Promise(r => { i.onload = i.onerror = r; }); i.src = src; return [i, ready]; };
@@ -60,7 +81,7 @@ export function rr(ctx, x, y, w, h, r) {
 }
 export function logo(ctx, x, y, s) {
   if (LOGO.naturalWidth) { ctx.drawImage(LOGO, x, y, s, s); return; }
-  rr(ctx, x, y, s, s, s * 0.22); ctx.fillStyle = K.ink; ctx.fill();
+  rr(ctx, x, y, s, s, s * 0.22); ctx.fillStyle = K.fieldInk; ctx.fill();
 }
 // texte réduit jusqu'à tenir dans la largeur
 export function put(ctx, s, x, y, size, maxW, color, weight = 700, align = 'left') {
@@ -78,15 +99,15 @@ export function drawParts(ctx, parts, x, y, sz) {
 }
 // carte de l'app : fond blanc, contour noir, ombre décalée pleine
 export function card(ctx, x, y, w, h, r, stroke) {
-  rr(ctx, x, y + stroke * 2, w, h, r); ctx.fillStyle = K.ink; ctx.fill();
+  rr(ctx, x, y + stroke * 2, w, h, r); ctx.fillStyle = K.stroke; ctx.fill();
   rr(ctx, x, y, w, h, r); ctx.fillStyle = K.card; ctx.fill();
-  ctx.lineWidth = stroke; ctx.strokeStyle = K.ink; ctx.stroke();
+  ctx.lineWidth = stroke; ctx.strokeStyle = K.stroke; ctx.stroke();
 }
 // icône trophée de l'app (mêmes tracés que l'interface)
 const TROPHY = [...icon('trophy').matchAll(/d="([^"]+)"/g)].map(m => new Path2D(m[1]));
 export function trophy(ctx, x, y, s) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24);
-  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = K.ink;
+  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = K.cardInk;
   TROPHY.forEach(p => ctx.stroke(p)); ctx.restore();
 }
 // mesures communes : story 9:16 (rien d'important dans les ~250 px du haut et du bas, couverts par Instagram) ou post carré
@@ -98,12 +119,12 @@ export function poster(story, { title, sub, big, l1, l2, mascot = 'champion' }) 
   const L = layout(story), { W, H, P } = L;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = K.cream; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = K.yellow; ctx.fillRect(0, 0, W, L.yellow);
+  ctx.fillStyle = K.ground; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = K.field; ctx.fillRect(0, 0, W, L.yellow);
   logo(ctx, P, L.top, L.logo);
   const hx = P + L.logo + 24;
-  put(ctx, title, hx, L.top + L.logo * 0.46, L.name, W - P - hx, K.ink, 850);
-  put(ctx, sub, hx, L.top + L.logo * 0.96, L.small, W - P - hx, K.ink2, 600);
+  put(ctx, title, hx, L.top + L.logo * 0.46, L.name, W - P - hx, K.fieldInk, 850);
+  put(ctx, sub, hx, L.top + L.logo * 0.96, L.small, W - P - hx, K.fieldInk2, 600);
   let mx = W - P;
   const [M] = MASCOTS[mascot] || MASCOTS.base;
   if (M.naturalWidth) {
@@ -112,18 +133,18 @@ export function poster(story, { title, sub, big, l1, l2, mascot = 'champion' }) 
     ctx.drawImage(M, mx, L.yellow - h, w, h);
   }
   const bw = mx - P - 30;
-  put(ctx, big, P - 8, L.bigY, L.big, bw, K.ink, 900);
-  put(ctx, l1, P, L.bigY + L.l1 * 1.75, L.l1, bw, K.ink, 800);
-  if (l2) put(ctx, l2, P, L.bigY + L.l1 * 1.75 + L.l2 * 1.5, L.l2, bw, K.ink2, 650);
+  put(ctx, big, P - 8, L.bigY, L.big, bw, K.big, 900);
+  put(ctx, l1, P, L.bigY + L.l1 * 1.75, L.l1, bw, K.fieldInk, 800);
+  if (l2) put(ctx, l2, P, L.bigY + L.l1 * 1.75 + L.l2 * 1.5, L.l2, bw, K.fieldInk2, 650);
   return { c, ctx, L };
 }
 // chiffres en ligne(s) séparés par « · », coupés en lignes si besoin ; renvoie la ligne de base de la dernière
 export function figuresLine(ctx, L, items, maxLines = 1) {
-  const W = L.W - 2 * L.P, sep = { t: '  ·  ', w: 700, c: K.muted };
+  const W = L.W - 2 * L.P, sep = { t: '  ·  ', w: 700, c: K.groundMuted };
   const lines = [[]];
   for (const f of items) {
-    const cand = [...lines.at(-1), ...(lines.at(-1).length ? [sep] : []), { t: f, w: 800, c: K.ink }];
-    if (lines.at(-1).length && partsWidth(ctx, cand, L.figs) > W && lines.length < maxLines) lines.push([{ t: f, w: 800, c: K.ink }]);
+    const cand = [...lines.at(-1), ...(lines.at(-1).length ? [sep] : []), { t: f, w: 800, c: K.groundInk }];
+    if (lines.at(-1).length && partsWidth(ctx, cand, L.figs) > W && lines.length < maxLines) lines.push([{ t: f, w: 800, c: K.groundInk }]);
     else lines[lines.length - 1] = cand;
   }
   let y = L.figY;
@@ -137,8 +158,8 @@ export function figuresLine(ctx, L, items, maxLines = 1) {
 // pied : le nom de l'app, sans filet
 export function footer(ctx, L) {
   logo(ctx, L.P, L.foot - L.footSz * 1.25, L.footSz * 1.6);
-  put(ctx, 'Life', L.P + L.footSz * 1.6 + 14, L.foot, L.footSz * 1.2, 200, K.ink, 900);
-  put(ctx, 'Suivi nutrition & muscu', L.W - L.P, L.foot, L.footSz, 560, K.muted, 600, 'right');
+  put(ctx, 'Life', L.P + L.footSz * 1.6 + 14, L.foot, L.footSz * 1.2, 200, K.groundInk, 900);
+  put(ctx, 'Suivi nutrition & muscu', L.W - L.P, L.foot, L.footSz, 560, K.groundMuted, 600, 'right');
 }
 
 // courbe du poids dans une carte : aire jaune, trait noir, dernier point jaune cerclé de noir
@@ -151,15 +172,15 @@ function chartCard(ctx, L, pts, y, labels) {
   if (max - min < 0.5) { min -= 0.5; max += 0.5; }
   const px = i => x0 + (x1 - x0) * i / (pts.length - 1), py = v => y1 - (v - min) / (max - min) * (y1 - y0);
   ctx.beginPath(); pts.forEach((v, i) => i ? ctx.lineTo(px(i), py(v)) : ctx.moveTo(px(i), py(v)));
-  ctx.lineTo(x1, y1); ctx.lineTo(x0, y1); ctx.closePath(); ctx.fillStyle = K.yellow; ctx.fill();
+  ctx.lineTo(x1, y1); ctx.lineTo(x0, y1); ctx.closePath(); ctx.fillStyle = K.accent; ctx.fill();
   ctx.beginPath(); pts.forEach((v, i) => i ? ctx.lineTo(px(i), py(v)) : ctx.moveTo(px(i), py(v)));
-  ctx.strokeStyle = K.ink; ctx.lineWidth = L.stroke + 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
-  ctx.fillStyle = K.ink; ctx.fillRect(x0, y1, x1 - x0, L.stroke - 1);
+  ctx.strokeStyle = K.cardInk; ctx.lineWidth = L.stroke + 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.fillStyle = K.cardInk; ctx.fillRect(x0, y1, x1 - x0, L.stroke - 1);
   const r = L.stroke * 3;
   ctx.beginPath(); ctx.arc(px(pts.length - 1), py(pts.at(-1)), r, 0, Math.PI * 2);
-  ctx.fillStyle = K.yellow; ctx.fill(); ctx.lineWidth = L.stroke; ctx.strokeStyle = K.ink; ctx.stroke();
-  put(ctx, labels[0], x0, y + h - pad, L.rowSz * 0.85, (x1 - x0) / 2 - 10, K.muted, 650);
-  put(ctx, labels[1], x1, y + h - pad, L.rowSz * 0.85, (x1 - x0) / 2 - 10, K.ink, 800, 'right');
+  ctx.fillStyle = K.accent; ctx.fill(); ctx.lineWidth = L.stroke; ctx.strokeStyle = K.cardInk; ctx.stroke();
+  put(ctx, labels[0], x0, y + h - pad, L.rowSz * 0.85, (x1 - x0) / 2 - 10, K.cardMuted, 650);
+  put(ctx, labels[1], x1, y + h - pad, L.rowSz * 0.85, (x1 - x0) / 2 - 10, K.cardInk, 800, 'right');
 }
 // liste « libellé … valeur » dans une carte (quand il n'y a pas de courbe)
 function listCard(ctx, L, rows, y) {
@@ -167,8 +188,8 @@ function listCard(ctx, L, rows, y) {
   card(ctx, P, y, W - 2 * P, rows.length * L.row + 2 * pad, L.radius, L.stroke);
   rows.forEach(([v, l], i) => {
     const base = y + pad + i * L.row + L.row * 0.64;
-    const vw = put(ctx, v, P + pad + iw, base, L.rowSz, iw * 0.45, K.ink, 850, 'right');
-    put(ctx, l.replace(/^./, m => m.toUpperCase()), P + pad, base, L.rowSz, iw - vw - 24, K.ink, 650);
+    const vw = put(ctx, v, P + pad + iw, base, L.rowSz, iw * 0.45, K.cardInk, 850, 'right');
+    put(ctx, l.replace(/^./, m => m.toUpperCase()), P + pad, base, L.rowSz, iw - vw - 24, K.cardInk, 650);
   });
 }
 
@@ -225,15 +246,15 @@ function shareHtml() {
     <div class="stack">
       <div class="share-preview"><img id="share-img" class="share-img ${opt.format}" alt="Aperçu de l'image" src="${imgUrl ? esc(imgUrl) : ''}"></div>
       ${seg('period', PERIODS)}
-      ${seg('format', FORMATS)}
+      ${pickers(opt.format, 'shFmt', 'shColor')}
       <div class="share-toggles">
-        ${tog('showWeight', 'Afficher mon poids (sinon seulement la variation)')}
+        ${tog('showWeight', 'Afficher mon poids')}
         ${tog('showWaist', 'Tour de taille')}
         ${tog('showGym', 'Séances et records')}
       </div>
-      <p class="muted small">L'image est créée sur ton téléphone. Rien n'est publié sans que tu le choisisses.</p>
+      <p class="muted small">Créée sur ton téléphone, rien n'est publié sans toi.</p>
     </div>
-    <div class="sheet-actions">
+    <div class="sheet-actions share-actions">
       <button class="btn" data-act="shDownload">${icon('download')} Enregistrer</button>
       <button class="btn primary" data-act="shShare">${icon('upload')} Partager</button>
     </div>`;
@@ -245,6 +266,8 @@ Object.assign(actions, {
     await render();
   },
   shOpt: async el => { opt[el.dataset.k] = el.dataset.v; refreshSheet(); await render(); },
+  shFmt: async el => { opt.format = el.dataset.v; refreshSheet(); await render(); },
+  shColor: async el => { setTheme(el.dataset.v); refreshSheet(); await render(); },
   shTog: async el => { opt[el.dataset.k] = !opt[el.dataset.k]; refreshSheet(); await render(); },
   shDownload: () => {
     if (!imgUrl) return;

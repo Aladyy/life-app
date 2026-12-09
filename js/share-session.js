@@ -4,10 +4,9 @@
 import { state, sessionKcal } from './store.js';
 import { icon } from './icons.js';
 import { actions, esc, norm, openSheet, refreshSheet, sheetHead, toast } from './ui.js';
-import { K, MASCOTS, logoReady, rr, setFont, put, partsWidth, drawParts, card, trophy, poster, figuresLine, footer } from './share.js';
+import { K, MASCOTS, logoReady, rr, setFont, put, partsWidth, drawParts, card, trophy, poster, figuresLine, footer, pickers, setTheme } from './share.js';
 import { exById, fmtSet, volume, absVolume, setScore, e1rm } from './views/gym.js';
 
-const FORMATS = [['story', 'Story 9:16'], ['post', 'Post carré']];
 let opt = { format: 'story', loads: true, rm: false };
 let cur = null, imgUrl = null, imgBlob = null;
 
@@ -133,7 +132,7 @@ function draw(d) {
   const ch = rows.length * R + 2 * pad;
   card(ctx, P, L.cardY, W - 2 * P, ch, L.radius, L.stroke);
   // colonne des évolutions alignée à droite, valeurs alignées juste avant
-  const evoOf = r => r.evo ? (r.evo.isNew ? { t: 'nouveau', w: 700, c: r.pr ? K.ink : K.muted } : { t: `${arrow(r.evo.dir)}${r.evo.txt ? ' ' + r.evo.txt : ''}`, w: 850, c: K.ink }) : null;
+  const evoOf = r => r.evo ? (r.evo.isNew ? { t: 'nouveau', w: 700, c: r.pr ? K.cardInk : K.cardMuted } : { t: `${arrow(r.evo.dir)}${r.evo.txt ? ' ' + r.evo.txt : ''}`, w: 850, c: K.cardInk }) : null;
   let rs = Math.round(L.rowSz * Math.min(1.25, R / L.row));
   const colW = () => Math.max(0, ...rows.filter(r => !r.more).map(r => { const e = evoOf(r); return e ? partsWidth(ctx, [e], rs) : 0; }));
   const valW = () => Math.max(0, ...rows.filter(r => !r.more).map(r => partsWidth(ctx, [{ t: r.detail, w: 650 }], rs)));
@@ -145,21 +144,21 @@ function draw(d) {
   rows.forEach((r, i) => {
     const ry = L.cardY + pad + i * R, base = ry + R / 2 + rs * 0.36;
     let x = P + pad;
-    if (r.more) { put(ctx, r.name, x, base, L.rowSz, iw, K.muted, 700); return; }
+    if (r.more) { put(ctx, r.name, x, base, L.rowSz, iw, K.cardMuted, 700); return; }
     if (r.pr) {
       const hh = Math.min(R - 8, rs * 1.9);
-      rr(ctx, P + pad * 0.45, ry + (R - hh) / 2, W - 2 * P - pad * 0.9, hh, hh / 2); ctx.fillStyle = K.yellow; ctx.fill();
+      rr(ctx, P + pad * 0.45, ry + (R - hh) / 2, W - 2 * P - pad * 0.9, hh, hh / 2); ctx.fillStyle = K.accent; ctx.fill();
       trophy(ctx, x, base - rs * 0.82, rs); x += rs + 12;
     }
     const e = evoOf(r), xr = P + pad + iw;
     if (e) drawParts(ctx, [e], xr - ew, base, rs);
     const vw = partsWidth(ctx, [{ t: r.detail, w: 650 }], rs);
-    drawParts(ctx, [{ t: r.detail, w: 650, c: K.ink }], xr - ew - gapE - vw, base, rs);
+    drawParts(ctx, [{ t: r.detail, w: 650, c: K.cardInk }], xr - ew - gapE - vw, base, rs);
     // nom à la taille de la liste, coupé avec « … » s'il ne tient vraiment pas
     let nm = r.name; const maxN = xr - ew - gapE - vw - 24 - x;
     setFont(ctx, 800, rs);
     while (ctx.measureText(nm).width > maxN && nm.length > 4) nm = nm.slice(0, -2).trimEnd() + '…';
-    drawParts(ctx, [{ t: nm, w: 800, c: K.ink }], x, base, rs);
+    drawParts(ctx, [{ t: nm, w: 800, c: K.cardInk }], x, base, rs);
   });
 
   footer(ctx, L);
@@ -183,14 +182,14 @@ function shareHtml() {
   return `${sheetHead('Partager ma séance', 'Image prête pour ta story Instagram')}
     <div class="stack">
       <div class="share-preview"><img id="share-img" class="share-img ${opt.format}" alt="Aperçu de l'image" src="${imgUrl ? esc(imgUrl) : ''}"></div>
-      <div class="seg">${FORMATS.map(([v, l]) => `<button class="${opt.format === v ? 'on' : ''}" data-act="ssFormat" data-v="${v}">${l}</button>`).join('')}</div>
+      ${pickers(opt.format, 'ssFormat', 'ssColor')}
       <div class="share-toggles">
-        ${tog('loads', 'Afficher les charges (sinon seulement séries et progression)')}
-        ${opt.loads ? tog('rm', '1RM estimé sur chaque exercice (charge × (1 + reps / 30))') : ''}
+        ${tog('loads', 'Afficher les charges')}
+        ${opt.loads ? tog('rm', '1RM estimé par exercice') : ''}
       </div>
-      <p class="muted small">Le gros chiffre compare avec ta dernière séance du même type. Sur iPhone : Partager → Instagram → Story.</p>
+      <p class="muted small">Sur iPhone : Partager → Instagram → Story.</p>
     </div>
-    <div class="sheet-actions">
+    <div class="sheet-actions share-actions">
       <button class="btn" data-act="ssDownload">${icon('download')} Enregistrer</button>
       <button class="btn primary" data-act="ssShare">${icon('upload')} Partager</button>
     </div>`;
@@ -204,6 +203,7 @@ Object.assign(actions, {
     await render();
   },
   ssFormat: async el => { opt.format = el.dataset.v; refreshSheet(); await render(); },
+  ssColor: async el => { setTheme(el.dataset.v); refreshSheet(); await render(); },
   ssTog: async el => { opt[el.dataset.k] = !opt[el.dataset.k]; refreshSheet(); await render(); },
   ssDownload: () => {
     if (!imgUrl) return;
