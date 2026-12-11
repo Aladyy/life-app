@@ -3,7 +3,8 @@
  * Life — réception des données Apple Santé.
  *
  * Deux expéditeurs possibles, authentifiés par la clé « X-Health-Key » générée dans Profil :
- *  - le Raccourci iPhone :  index.php?a=health&k=CLÉ&steps=8532&kcal=412 (GET ou POST, date = aujourd'hui par défaut)
+ *  - le Raccourci iPhone :  index.php?a=health&k=CLÉ&steps=8532&kcal=412 (GET ou POST, date = aujourd'hui par défaut ;
+ *                            &date=hier / avant-hier / -3 / 2026-12-02 pour un autre jour)
  *                            ou en JSON {"date": "2026-12-02", "steps": 8532, "kcal": 412, "workouts": [...]}
  *    (les nombres peuvent arriver en texte « 8 532 » / « 412,5 » ou en liste de valeurs à additionner)
  *  - l'app Health Auto Export (automatisation « REST API », format JSON v2) : {"data": {"metrics": [...], "workouts": [...]}}
@@ -63,6 +64,13 @@ function hTime($v): ?int
 
 function hDay($v): ?string
 {
+    // jours relatifs, pratiques dans Raccourcis : « hier », « avant-hier », « -1 », « -2 »…
+    if (is_string($v) || is_int($v)) {
+        $s = strtolower(trim((string)$v));
+        $rel = ['aujourdhui' => 0, "aujourd'hui" => 0, 'today' => 0, 'hier' => 1, 'yesterday' => 1, 'avant-hier' => 2, 'avanthier' => 2];
+        if (isset($rel[$s])) return date('Y-m-d', strtotime('-' . $rel[$s] . ' day'));
+        if (preg_match('/^-(\d{1,2})$/', $s, $m)) return date('Y-m-d', strtotime('-' . (int)$m[1] . ' day'));
+    }
     if (is_string($v) && preg_match('/^(\d{4}-\d{2}-\d{2})/', $v, $m)) return $m[1];
     $t = hTime($v);
     return $t === null ? null : date('Y-m-d', $t);
@@ -161,6 +169,7 @@ function healthPush(array $cfg): void
         $vals = $days[$d] ?? [];
         $fmt = fn($n) => number_format((float)$n, 0, ',', "\u{202F}");
         $detail = [];
+        if ($d !== date('Y-m-d')) $detail[] = 'pour le ' . date('d/m', strtotime($d));
         if (isset($in['steps'], $vals['steps'])) $detail[] = $fmt($vals['steps']) . ' pas';
         if (isset($in['kcal'], $vals['kcal'])) $detail[] = $fmt($vals['kcal']) . ' kcal';
     }

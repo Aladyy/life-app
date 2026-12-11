@@ -293,6 +293,7 @@ function guideSheet(key) {
         <li>Lance-le une fois avec ▶︎ et autorise l'accès à Santé. En ajoutant <b>Afficher le résultat</b> à la fin, tu dois voir « Life : 1 jour(s)… reçus ».</li>
         <li>Onglet <b>Automatisation</b> → <b>+</b> → <b>Heure de la journée</b> (par ex. 13 h, 19 h et 23 h), <b>Exécuter immédiatement</b>, action <b>Exécuter le raccourci</b> « Life Santé ».</li>
       </ol>
+      <div class="note small"><b>Oublié d'envoyer un jour ?</b> Duplique le raccourci (appui long → <i>Dupliquer</i>) et nomme la copie « Life Santé hier ». Dans les deux <b>Rechercher des échantillons</b>, règle la date sur la journée d'<b>hier</b>. À la fin du <b>Texte</b>, ajoute <code>&amp;date=hier</code>. Sans ça, les pas sont rangés sur aujourd'hui. Pour corriger aujourd'hui, relance simplement « Life Santé » : il remplace les chiffres du jour.</div>
       <div class="note small"><b>Séances de cardio dans Sport :</b> Raccourcis ne donne pas le détail des séances (type, distance). L'app <b>Health Auto Export</b> sait les envoyer : Automatisations → <b>REST API</b>, adresse <code>${esc(HEALTH_URL)}</code>, en-tête <code>X-Health-Key</code> = ta clé, format <b>JSON</b>, données <i>Workouts</i> (+ <i>Step Count</i> et <i>Active Energy</i> si tu veux remplacer le Raccourci), agrégation <b>par jour</b>. Course, vélo, marche, natation, rameur… apparaissent alors dans ton historique Sport ; la muscu reste à noter dans Life.${key ? ` Ta clé seule : <code>${esc(key)}</code>` : ''}</div>
     </div>`);
 }
