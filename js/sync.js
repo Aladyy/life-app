@@ -114,6 +114,9 @@ export function mergeStates(local, remote) {
   // corrections d'aliments : la plus récente gagne, aliment par aliment
   out.foods.edits = { ...(local.foods?.edits || {}) };
   for (const [id, e] of Object.entries(remote.foods?.edits || {})) if (!out.foods.edits[id] || (e.t || 0) > (out.foods.edits[id].t || 0)) out.foods.edits[id] = e;
+  // formats trouvés par l'IA / portion choisie : même règle
+  out.foods.formats = { ...(local.foods?.formats || {}) };
+  for (const [id, m] of Object.entries(remote.foods?.formats || {})) if (!out.foods.formats[id] || (m.t || 0) > (out.foods.formats[id].t || 0)) out.foods.formats[id] = m;
   // aliments récents : ceux de l'appareil le plus récent d'abord
   out.foods.recent = [...new Map([...(newer.foods?.recent || []), ...((newer === remote ? local : remote).foods?.recent || [])].map(f => [f.id, f])).values()].filter(f => !tomb[f.id]).slice(0, 40);
 

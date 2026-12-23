@@ -202,6 +202,7 @@ Object.assign(actions, {
   microToggle: el => { microOpen = !microOpen; el.parentElement.open = microOpen; },
   toggleMeal: el => { const m = MEALS.find(x => x.id === el.dataset.m); mealOpen[`${cur}:${m.id}`] = isCollapsed(m); refresh(); },
   editEntry: el => {
+    adoptAiFoods();
     const e = state.diary[cur].meals[el.dataset.m].find(x => x.id === el.dataset.id);
     if (!e) return;
     if (e.quick) openQuick(el.dataset.m, e);
@@ -274,6 +275,7 @@ let searchT = null;
 
 let showAllCiq = false;
 function openAddFood(meal) {
+  adoptAiFoods();
   loadCiqual().then(() => { if (add.q.trim()) paintResults(); }).catch(() => {});
   ed = null;   // on sort de l'éditeur de repas s'il était ouvert
   add = { meal: meal || defaultMeal(), q: '', results: null, loading: false, error: false };
@@ -285,7 +287,7 @@ function addHtml() {
   const picking = !!ed?.picking;
   return `${picking ? sheetHead('Ajouter au repas', `« ${esc(ed.name || 'Nouveau repas')} »`) : sheetHead('Ajouter un aliment', `${label} · ${dayLabel(cur)}`)}
     <div class="stack">
-      <div style="display:flex;gap:8px">
+      <div class="search-bar">
         <div class="search" style="flex:1">${icon('search')}<input id="food-q" class="input" type="search" placeholder="Rechercher (ex. skyr, riz, banane)" value="${esc(add.q)}" data-input="foodQ" autocomplete="off" enterkeyhint="search"></div>
       </div>
       <div class="row-actions">
@@ -403,7 +405,7 @@ export const qtyText = e => {
 };
 
 function openDetail(food, meal, entry = null, tpl = undefined) {
-  if (!entry) food = withEdit(food);
+  food = entry ? withFormats(food) : withEdit(food);
   const byPortion = entry ? !!entry.portions && hasPortion(food) : hasPortion(food) && !!food.portion;
   fd = {
     food, meal, entry,
@@ -459,7 +461,7 @@ function formatsBlock() {
   const chips = list.map(x => `<button class="chip ${isCur(x) ? 'on' : ''}" data-act="fdFormat" data-l="${esc(x.label)}" data-g="${x.grams}">1 ${esc(x.label)} · ${fr(x.grams)} ${u}</button>`).join('');
   const ask = fd.formatsLoading
     ? `<p class="muted small formats-wait"><span class="spinner"></span> Recherche des formats du produit…</p>`
-    : canAskFormats(f) ? `<button class="btn sm ghost ai-ask" data-act="fdAskFormats">${icon('sparkle')} Pas sûr de la portion ? Trouver les formats avec l'IA</button>` : '';
+    : canAskFormats(f) ? `<button class="btn sm ghost ai-ask" data-act="fdAskFormats">${icon('sparkle')} ${f.formats ? 'Aucun format trouvé la dernière fois · réessayer' : "Pas sûr de la portion ? Trouver les formats avec l'IA"}</button>` : '';
   if (!chips && !ask && !f.formatsNote) return '';
   return `<div class="formats">
       ${chips ? `<span class="formats-title">Formats du produit</span><div class="chips" style="flex-wrap:wrap">${chips}</div>` : ''}
@@ -473,8 +475,51 @@ function persistFood(f) {
   if (String(f.id || '').startsWith('custom:')) {
     const i = state.foods.custom.findIndex(x => x.id === f.id);
     if (i >= 0) state.foods.custom[i] = { ...state.foods.custom[i], serving: f.serving, portion: f.portion, formats: f.formats, formatsNote: f.formatsNote };
-  } else if (!String(f.id || '').startsWith('base:')) rememberFood(f);
+    else addCustom(f);
+  } else if (f.id && !String(f.id).startsWith('base:')) {
+    rememberFood(f);
+    // gardé à part des « Récents » (limités à 40) : retrouvé au prochain scan ou à la prochaine recherche
+    (state.foods.formats ||= {})[f.id] = { formats: f.formats || [], note: f.formatsNote || '', serving: f.serving || null, portion: f.portion || null, t: Date.now() };
+  }
   save();
+}
+const addCustom = ({ edited, kcalHint, partial, ...f }) => { state.foods.custom.unshift(f); };
+// fiche ouverte depuis le journal : les formats déjà trouvés, sans toucher à la portion notée ce jour-là
+function withFormats(f) {
+  const c = state.foods.custom.find(x => x.id === f.id), m = state.foods.formats?.[f.id];
+  if (c) return { ...f, formats: c.formats, formatsNote: c.formatsNote };
+  return m ? { ...f, formats: m.formats, formatsNote: m.note } : f;
+}
+
+// ---------- Aliments trouvés par l'IA : gardés dans « Mes aliments » ----------
+// identifiant tiré du nom : le même produit redemandé ne crée pas de doublon, même sur deux appareils
+const aiId = name => 'custom:ai-' + norm(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70);
+function keepAiFood(e) {
+  let id = aiId(e.name);
+  if (state.tomb?.[id]) id = 'custom:' + uid();   // supprimé avant : la synchro effacerait l'ancien identifiant
+  const food = { id, name: e.name, brand: e.brand, unit: 'g', serving: e.serving || e.grams, portion: e.portion || 'portion', per100: { ...e.per100 } };
+  const i = state.foods.custom.findIndex(x => x.id === id);
+  if (i < 0) state.foods.custom.unshift(food);
+  else if (!state.foods.custom[i].mine) state.foods.custom[i] = { ...state.foods.custom[i], ...food };   // corrigé à la main : on n'y touche pas
+  return id;
+}
+// Anciennes entrées (identifiant commun « ai » / « photo ») : on récupère les aliments déjà payés en analyses
+function adoptAiFoods() {
+  const old = x => x.foodId === 'ai' || x.foodId === 'photo';
+  const items = [
+    ...Object.keys(state.diary).sort().reverse().flatMap(k => Object.values(state.diary[k].meals || {}).flat()),
+    ...(state.savedMeals || []).flatMap(m => m.items),
+  ].filter(old);
+  for (const e of items) {
+    const id = aiId(e.name);
+    if (e.brand !== 'Aliment de base' && !state.tomb?.[id] && !state.foods.custom.some(x => x.id === id))
+      state.foods.custom.push({ id, name: e.name, brand: e.brand, unit: 'g', serving: e.serving || e.grams, portion: e.portion || 'portion', per100: { ...e.per100 } });
+    e.foodId = id;
+  }
+  const shared = state.foods.recent.some(f => f.id === 'ai' || f.id === 'photo');
+  if (shared) state.foods.recent = state.foods.recent.filter(f => f.id !== 'ai' && f.id !== 'photo');
+  for (const k of ['ai', 'photo']) if (state.foods.edits) delete state.foods.edits[k];
+  if (items.length || shared) save({ silent: true });
 }
 
 const nutFor = (per100, g) => nutOf(per100 || {}, g);
@@ -663,6 +708,7 @@ function editFoodHtml() {
       ${fld('salt', 'Sel', v(x.salt), 'g')}
     </div>
     ${f.edited ? `<button class="link-btn" data-act="feReset" style="margin-top:12px">${icon('rotate')} Rétablir les valeurs d’origine</button>` : ''}
+    ${isCustom(f) && state.foods.custom.some(x => x.id === f.id) ? `<button class="link-btn fe-del" data-act="feDelete">${icon('trash')} Supprimer de « Mes aliments »</button>` : ''}
     <div class="sheet-actions"><button class="btn" data-act="feBack">Annuler</button><button class="btn primary" data-act="feSave">Enregistrer</button></div>`;
 }
 // applique la correction à la fiche ouverte (et garde la même quantité)
@@ -677,6 +723,12 @@ function feApply(nf) {
 Object.assign(actions, {
   feOpen: () => openSheet(editFoodHtml),
   feBack: () => openSheet(detailHtml),
+  feDelete: async () => {
+    const f = fd.food;
+    if (!await confirmSheet({ title: `Supprimer « ${f.name} » ?`, text: 'Il disparaît de « Mes aliments ». Ce que tu as déjà noté dans le Journal ne change pas.', ok: 'Supprimer', danger: true })) return;
+    tomb(f.id); state.foods.custom = state.foods.custom.filter(x => x.id !== f.id);
+    save(); refresh(); toast('Aliment supprimé');
+  },
   feSave: () => {
     const f = fd.food, g = id => document.getElementById('fe-' + id).value.trim();
     const name = g('n');
@@ -688,7 +740,8 @@ Object.assign(actions, {
     const v = { name, brand: g('b'), serving, portion: serving ? (g('pl').toLowerCase().slice(0, 25) || 'portion') : null, per100 };
     if (isCustom(f)) {
       const i = state.foods.custom.findIndex(x => x.id === f.id);
-      if (i >= 0) state.foods.custom[i] = { ...state.foods.custom[i], ...v };
+      if (i >= 0) state.foods.custom[i] = { ...state.foods.custom[i], ...v, mine: true };
+      else addCustom({ ...f, ...v, mine: true });
       save(); feApply({ ...f, ...v });
     } else {
       const edits = state.foods.edits ||= {};
@@ -798,7 +851,7 @@ function toRow(it, useBase = true) {
   const base = useBase ? baseMatch(it.search) : null;
   const per100 = base ? { ...base.per100 } : { kcal: it.kcal / g * 100, p: it.p / g * 100, c: it.c / g * 100, f: it.f / g * 100 };
   if (!base) for (const k of ['fib', 'sug', 'sat', 'salt']) if (it[k] != null) per100[k] = it[k] / g * 100;
-  return { on: true, name: it.name, baseName: base?.name, grams: Math.round(g), per100, src: base ? 'base' : 'ia', confidence: it.confidence };
+  return { on: true, name: it.name, baseName: base?.name, baseId: base?.id, grams: Math.round(g), per100, src: base ? 'base' : 'ia', confidence: it.confidence };
 }
 
 const rowNut = r => nutFor(r.per100, r.grams);
@@ -842,7 +895,7 @@ function photoHtml() {
       <div class="photo-total"><span>Total</span><span id="ph-total">${totalLine(photoTotals())}</span></div>`
       : `<div class="empty small">${isText ? 'Rien trouvé pour cette description.' : 'Aucun aliment reconnu sur cette photo.'}</div>`}
       ${ph.note ? `<p class="note">${esc(ph.note)}</p>` : ''}
-      <p class="muted small">Les quantités sont estimées : vérifie et corrige les grammes avant d'ajouter.${ph.left != null ? ` Encore ${ph.left} analyse(s) IA aujourd'hui.` : ''}</p>
+      <p class="muted small">Les quantités sont estimées : vérifie et corrige les grammes avant d'ajouter. Ils seront gardés dans « Mes aliments ».${ph.left != null ? ` Encore ${ph.left} analyse(s) IA aujourd'hui.` : ''}</p>
     </div>
     <div class="sheet-actions">
       ${retry}
@@ -889,11 +942,20 @@ Object.assign(actions, {
   phAdd: () => {
     const rows = ph.rows.filter(r => r.on && r.grams > 0);
     if (!rows.length) return;
-    const toEntry = r => ({ foodId: ph.kind === 'text' ? 'ai' : 'photo', name: r.name,
-      brand: r.src === 'base' ? 'Aliment de base' : ph.kind === 'text' ? 'Estimé par IA' : 'Estimé par photo',
-      grams: Math.round(r.grams), per100: Object.fromEntries(Object.entries(r.per100).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(v * 100) / 100])) });
+    // « 2 tranches de pizza » : une portion = une tranche (seulement si la réponse contient un seul aliment)
+    const q = ph.kind === 'text' && ph.rows.length === 1 && ph.text.match(/^(\d+|une?)\s+(paquet|sachet|portion|bol|tranche|biscuit|barre|pot|part|canette|bouteille|verre|assiette)s?\s+(?:de\s|d['’])/i);
+    const toEntry = r => {
+      const e = { name: r.name, unit: 'g',
+        brand: r.src === 'base' ? 'Aliment de base' : ph.kind === 'text' ? 'Estimé par IA' : 'Estimé par photo',
+        grams: Math.round(r.grams), per100: Object.fromEntries(Object.entries(r.per100).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(v * 100) / 100])) };
+      if (r.src === 'base') return { foodId: r.baseId, ...e };
+      const n = q ? Math.max(1, parseInt(q[1], 10) || 1) : 1;
+      e.serving = Math.round(e.grams / n * 10) / 10; e.portion = q ? q[2].toLowerCase() : 'portion';
+      if (q) e.portions = n;
+      return { foodId: keepAiFood(e), ...e };
+    };
     if (ph.tpl && ed) {
-      ed.items.push(...rows.map(toEntry)); ed.picking = false; openEditor();
+      ed.items.push(...rows.map(toEntry)); save(); ed.picking = false; openEditor();
       return;
     }
     const d = day(cur);

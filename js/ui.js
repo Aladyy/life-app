@@ -42,6 +42,7 @@ export function openSheet(render, { onMount, onClose } = {}) {
   r.classList.add('open');
   document.body.classList.add('lock');
   refreshSheet();
+  fitSheet();
 }
 export function refreshSheet() {
   if (!sheetRender) return;
@@ -55,8 +56,26 @@ export function closeSheet() {
   root().classList.remove('open');
   root().innerHTML = '';
   document.body.classList.remove('lock');
+  fitSheet();
   cb?.();
 }
+// Clavier mobile : iOS fait glisser l'écran sans réduire la page. La fenêtre suit donc la zone
+// réellement visible (visualViewport), sinon elle passe derrière le clavier ou sort par le haut.
+const vv = window.visualViewport;
+let kbOn = false;
+function fitSheet() {
+  const r = root();
+  if (!vv || !r) return;
+  const kb = !!sheetRender && vv.scale < 1.05 && window.innerHeight - vv.height > 120;
+  r.style.top = kb ? `${Math.round(vv.offsetTop)}px` : '';
+  r.style.height = kb ? `${Math.round(vv.height)}px` : '';
+  r.classList.toggle('kb', kb);
+  if (kb && !kbOn) { const el = document.activeElement; if (r.contains(el)) el.scrollIntoView({ block: 'nearest' }); }
+  kbOn = kb;
+}
+vv?.addEventListener('resize', fitSheet);
+vv?.addEventListener('scroll', fitSheet);
+
 export const sheetOpen = () => !!sheetRender;
 actions.closeSheet = () => closeSheet();
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetRender) closeSheet(); });

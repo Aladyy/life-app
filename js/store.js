@@ -14,7 +14,7 @@ const defaults = () => ({
     waterGoal: 2500,
   },
   diary: {},            // { 'YYYY-MM-DD': { meals: {breakfast:[],lunch:[],dinner:[],snack:[]}, water: ml } }
-  foods: { recent: [], custom: [], edits: {} },
+  foods: { recent: [], custom: [], edits: {}, formats: {} },
   savedMeals: [],       // repas enregistrés : [{ id, name, items: [aliment + quantité] }]
   weights: [],          // [{ date, kg }]
   measures: [],
@@ -74,11 +74,16 @@ export const state = load();
 
 // Corrections permanentes d'un aliment (portion, valeurs, nom) : appliquées partout où il réapparaît
 // (scan, recherche, récents). { reset: true } = valeurs d'origine rétablies.
+// Les formats trouvés par l'IA et la portion choisie (foods.formats) sont réappliqués aussi :
+// entre une portion choisie et une correction à la main, la plus récente gagne.
 export function withEdit(f) {
-  const e = f && state.foods.edits?.[f.id];
+  const e = f && state.foods.edits?.[f.id], m = f && state.foods.formats?.[f.id];
+  if (m) f = { ...f, formats: m.formats, formatsNote: m.note, ...(m.serving ? { serving: m.serving, portion: m.portion } : {}) };
   if (!e || e.reset) return f;
   const { t, orig, reset, ...v } = e;
-  return { ...f, ...v, per100: { ...f.per100, ...v.per100 }, edited: true };
+  const out = { ...f, ...v, per100: { ...f.per100, ...v.per100 }, edited: true };
+  if (m?.serving && m.t > (t || 0)) { out.serving = m.serving; out.portion = m.portion; }
+  return out;
 }
 
 // Appelés après chaque modification locale (utilisé par la synchro)
